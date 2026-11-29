@@ -1,0 +1,67 @@
+# バーチャル競馬のフロントを GitHub Pages へ配信する。
+#
+# 経緯: Vercel の CDNリクエスト無料枠を超えてアカウントが停止され、
+# 402 を返したまま戻らない。ゲーム本体の通信は Render 上のバックエンドへの
+# WebSocket なので、フロントは静的ファイルで足りる。
+# 静的書き出しの設定は frontend/next.config.js を参照。
+#
+# 公開先は gamekeiba.boardgamecat.com のまま（frontend/public/CNAME）。
+# URL が変わらないので、バックエンドの ALLOWED_ORIGINS も触らずに済む。
+name: deploy-pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/deploy-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - working-directory: frontend
+        run: npm ci
+
+      # 接続先。render.yaml のサービス名（gamekeiba-backend）と
+      # frontend/.env.example に書かれている値。
+      # 変わったときはリポジトリ変数 NEXT_PUBLIC_WS_URL を作れば、
+      # コードを触らずに上書きできる。
+      - working-directory: frontend
+        run: npm run build
+        env:
+          NEXT_PUBLIC_WS_URL: ${{ vars.NEXT_PUBLIC_WS_URL || 'wss://gamekeiba-backend.onrender.com/ws' }}
+
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

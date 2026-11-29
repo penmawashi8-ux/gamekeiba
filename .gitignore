@@ -28,3 +28,6 @@ config.local.bat
 stream_id.txt
 stream_settings.txt
 _tmp_st.txt
+
+# Next.js の静的書き出し（GitHub Pages 用。CIで毎回作る）
+/frontend/out/

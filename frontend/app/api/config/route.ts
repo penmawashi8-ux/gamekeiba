@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 
-export const dynamic = 'force-dynamic'
+// 静的書き出しに載せるため force-static。値はビルド時に確定する。
+// 接続先を変えたら再デプロイすること（詳細は next.config.js のコメント）。
+export const dynamic = 'force-static'
 
 // 接続先を実行時に返す。
 // NEXT_PUBLIC_* はビルド時にバンドルへ焼き込まれるため、Vercel の環境変数を
