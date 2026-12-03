@@ -75,7 +75,12 @@ async def spy_task():
                 log("results", {
                     "ranking": msg["ranking"], "horses": msg["horses"],
                     "win_odds": msg["win_odds"], "show_odds": msg["show_odds"],
-                    "payouts": [p for p in msg["payouts"] if not p["user_id"].startswith("bot")],
+                    # バックエンドは payouts に user_id（セッションIDそのもの）を
+                    # 載せなくなり、public_id に変わった。ボットはサーバー側で
+                    # 除外済みなので、ここで絞り込む必要はもう無い。
+                    # 以前は user_id を読んでいて KeyError になり、この記録役が
+                    # 黙って死んで results が1件も残らなかった。
+                    "payouts": msg["payouts"],
                     "leaderboard": msg["leaderboard"],
                 })
             elif mt == "results_countdown":
@@ -99,9 +104,24 @@ def favorites():
     return [k for k, _ in pairs]
 
 
+def _spy_died(task):
+    """記録役が落ちたら知らせる。
+
+    この中の例外は誰も受け取らないので、黙って止まると
+    「録画はできたのに results が1件も無い」という形でしか表に出ない。
+    実際、バックエンドの項目名が変わったときにそれで1回分を無駄にした。
+    """
+    if task.cancelled():
+        return
+    exc = task.exception()
+    if exc is not None:
+        print(f"!!! 記録役が落ちました: {type(exc).__name__}: {exc}", flush=True)
+
+
 async def main():
     os.makedirs(OUT, exist_ok=True)
     spy = asyncio.create_task(spy_task())
+    spy.add_done_callback(_spy_died)
 
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
@@ -113,7 +133,14 @@ async def main():
         page = await ctx.new_page()
         # 深夜帯(JST 1〜8時)はおやすみ画面になるため、ページの時計をJST正午に固定する
         # (タイマーは動き続けるので、ゲームの進行・アニメーションには影響しない)
-        await page.clock.set_fixed_time(datetime.datetime(2026, 1, 1, 3, 0, 0))  # UTC 3時 = JST 12時
+        #
+        # 日付は「今日」にする。固定日を書いておくと、アプリ側に期限つきの
+        # お知らせ(PAUSED_UNTIL の休止中画面など)があるとき、その期限内の日付に
+        # なってしまい、ログイン画面の代わりにお知らせが出て録画できなくなる。
+        # 実際、1月1日に固定していたため「ただいま休止中です」の画面で止まっていた。
+        today = datetime.datetime.now(datetime.timezone.utc).date()
+        noon_jst = datetime.datetime(today.year, today.month, today.day, 3, 0, 0)  # UTC 3時 = JST 12時
+        await page.clock.set_fixed_time(noon_jst)
         log("video_open")
         await page.goto(APP_URL)
         await page.wait_for_timeout(1500)

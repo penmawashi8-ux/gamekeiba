@@ -264,7 +264,11 @@ def main():
     win_hit = any(p["bet_type"] == "win" for p in payouts)
     show_hit = any(p["bet_type"] == "show" for p in payouts)
     total_payout = sum(p["payout_amount"] for p in payouts)
-    final_balance = next((b for n, b in results_e["data"]["leaderboard"] if n == "クロードAI"),
+    # ランキングの項目は [表示名, 残高, public_id]。以前は [表示名, 残高] の
+    # 2つ組だったため、そのまま展開すると値の数が合わずに落ちる。
+    # 先頭2つだけ見れば、どちらの形でも読める。
+    final_balance = next((row[1] for row in results_e["data"]["leaderboard"]
+                          if row and row[0] == "クロードAI"),
                          total_payout)
     write_metadata(win_hit, show_hit, total_payout, final_balance,
                    name(my_win_horse), name(my_show_horse), ranking, name)
