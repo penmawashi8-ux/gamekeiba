@@ -122,15 +122,26 @@ function NightScreen() {
   )
 }
 
-// 一時休止。この日時までは、サーバーに繋がらないとき休止中の画面を出す。
-// Render 無料枠の転送量（月5GB）を使い切ってワークスペースが止められたため。
+// 一時休止のお知らせ。日時を入れると、その時刻まではサーバーに繋がらないとき
+// 休止中の画面を出す。null で無効（既定）。
+// Render 無料枠の転送量を使い切って止まったときに使った。
 // 裏では接続を試し続けるので、早めに復旧すればそのままゲームに入れる。
-// 期限を過ぎれば通常の「起動しています」表示に戻る。不要になったら null にする。
-// 転送量のリセットは月初（UTCの可能性があるので余裕を見て昼まで）。
-const PAUSED_UNTIL: string | null = '2026-11-01T12:00:00+09:00'
+//
+// 復旧したら必ず null に戻すこと。期限を過ぎれば画面自体は出なくなるが、
+// 残したままだと別の用途で日時を入れ直したときに古い文面が出る。
+// 実際、期限切れのまま残っていたせいで録画用ツールが
+// 「ただいま休止中です」の画面を踏んで止まっていた。
+const PAUSED_UNTIL: string | null = null
 
 function isPaused(): boolean {
   return PAUSED_UNTIL !== null && Date.now() < Date.parse(PAUSED_UNTIL)
+}
+
+/** 「◯月◯日ごろ」。PAUSED_UNTIL が無ければ日付を出さない言い回しにする。 */
+function resumeLabel(): string {
+  if (!PAUSED_UNTIL) return 'まもなく'
+  const d = new Date(Date.parse(PAUSED_UNTIL))
+  return `${d.getMonth() + 1}月${d.getDate()}日ごろ`
 }
 
 function PausedScreen() {
@@ -143,7 +154,9 @@ function PausedScreen() {
           一時的にお休みしています。
         </p>
         <p className="text-gray-600 text-sm mb-4">
-          <span className="font-bold">11月1日ごろ</span>に再開予定です。
+          {/* 再開予定は PAUSED_UNTIL から出す。ここに日付を直接書くと、
+              設定だけ変えたときに食い違った案内が出る。 */}
+          <span className="font-bold">{resumeLabel()}</span>に再開予定です。
         </p>
         <p className="text-gray-400 text-xs">再開したらこの画面のまま自動でつながります</p>
       </div>
