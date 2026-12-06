@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useEffect } from 'react'
+import { badgeBg, textOn } from '@/lib/contrast'
 import type { HorseInfo, HorsePosition, Phase } from '@/types/game'
 
 interface Props {
@@ -68,7 +69,7 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
       const H      = canvas.height
       const trackW = W - PAD_LEFT - PAD_RIGHT
 
-      ctx.fillStyle = '#14532d'
+      ctx.fillStyle = '#1e5c33'
       ctx.fillRect(0, 0, W, H)
 
       if (horses.length === 0) {
@@ -82,13 +83,14 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
 
       horses.forEach((h, i) => {
         const y = 10 + i * LANE_H
-        ctx.fillStyle = i % 2 === 0 ? '#166534' : '#15803d'
+        ctx.fillStyle = i % 2 === 0 ? '#2a6b3b' : '#327a44'
         ctx.fillRect(PAD_LEFT, y, trackW, LANE_H - 1)
-        ctx.fillStyle = h.color
+        const badge = badgeBg(h.color)
+        ctx.fillStyle = badge
         ctx.beginPath()
         ctx.arc(23, y + LANE_H / 2, 13, 0, Math.PI * 2)
         ctx.fill()
-        ctx.fillStyle = needsDark(h.color) ? '#000' : '#fff'
+        ctx.fillStyle = textOn(badge)
         ctx.font = 'bold 11px sans-serif'
         ctx.textAlign = 'center'
         ctx.fillText(String(h.number), 23, y + LANE_H / 2 + 4)
@@ -116,7 +118,7 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
           ctx.font = 'bold 11px sans-serif'
           ctx.textAlign = 'left'
           ctx.fillText(h.name, PAD_LEFT + 6, y - 3)
-          ctx.fillStyle = 'rgba(180,180,180,0.75)'
+          ctx.fillStyle = 'rgba(255,243,214,0.8)'
           ctx.font = '9px sans-serif'
           ctx.fillText(`${h.running_style}  ${h.stars}`, PAD_LEFT + 6, y + 9)
         })
@@ -252,8 +254,8 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
           const pos = positions[String(h.number)]
           if (!pos?.rank) return
           const y = 10 + i * LANE_H + LANE_H / 2
-          const rc = ['#fbbf24','#9ca3af','#d97706']
-          ctx.fillStyle = rc[pos.rank - 1] ?? '#6b7280'
+          const rc = ['#ffd277','#ded2bd','#c9833a']
+          ctx.fillStyle = rc[pos.rank - 1] ?? '#a08e74'
           roundRect(ctx, W - PAD_RIGHT + 2, y - 9, 36, 18, 3); ctx.fill()
           ctx.fillStyle = '#000'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'
           ctx.fillText(`${pos.rank}着`, W - PAD_RIGHT + 20, y + 4)
@@ -278,7 +280,7 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
           const progress = rank === 1 ? 1.0 : Math.max(0.55, 1.0 - (rank - 1) * 0.05)
           drawHorse(ctx, PAD_LEFT + progress * trackW - 46, y, h, 0)
           if (rank >= 1 && rank <= 3) {
-            const rc = ['#fbbf24','#9ca3af','#d97706']
+            const rc = ['#ffd277','#ded2bd','#c9833a']
             ctx.fillStyle = rc[rank - 1]
             roundRect(ctx, W - PAD_RIGHT + 2, y - 9, 36, 18, 3); ctx.fill()
             ctx.fillStyle = '#000'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'
@@ -394,7 +396,7 @@ function drawHorse(ctx: CanvasRenderingContext2D, cx: number, cy: number, horse:
   // Eye
   ctx.fillStyle = '#fff'
   ctx.beginPath(); ctx.arc(cx + 36, cy - 22, 2.2, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = '#111'
+  ctx.fillStyle = '#2a1d12'
   ctx.beginPath(); ctx.arc(cx + 36.5, cy - 22, 1.3, 0, Math.PI * 2); ctx.fill()
 
   // Front legs (on top of body)
@@ -403,7 +405,7 @@ function drawHorse(ctx: CanvasRenderingContext2D, cx: number, cy: number, horse:
 
   // Jockey
   const jBob = Math.sin(animT * 14) * 1.2
-  ctx.fillStyle = '#f0f0f0'
+  ctx.fillStyle = '#fffaf0'
   ctx.strokeStyle = col; ctx.lineWidth = 1.5
   ctx.beginPath(); ctx.ellipse(cx + 9, cy - 15 + jBob, 8, 5, -0.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
   // Jersey stripe
@@ -420,7 +422,7 @@ function drawHorse(ctx: CanvasRenderingContext2D, cx: number, cy: number, horse:
   ctx.beginPath(); ctx.rect(cx + 12.5, cy - 23.5 + jBob, 9, 1.5); ctx.fill()
 
   // Horse number
-  ctx.fillStyle = needsDark(col) ? 'rgba(0,0,0,0.88)' : 'rgba(255,255,255,0.9)'
+  ctx.fillStyle = textOn(col) === '#4a3524' ? 'rgba(74,53,36,0.9)' : 'rgba(255,250,240,0.92)'
   ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'
   ctx.fillText(String(horse.number), cx - 2, cy + 5)
 
@@ -434,10 +436,6 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r)
   ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y); ctx.closePath()
 }
-function hexBrightness(hex: string): number {
-  return (parseInt(hex.slice(1,3),16)*299+parseInt(hex.slice(3,5),16)*587+parseInt(hex.slice(5,7),16)*114)/1000
-}
-function needsDark(hex: string): boolean { return hexBrightness(hex) > 150 }
 function darken(hex: string): string {
   return `rgb(${Math.max(0,parseInt(hex.slice(1,3),16)-55)},${Math.max(0,parseInt(hex.slice(3,5),16)-55)},${Math.max(0,parseInt(hex.slice(5,7),16)-55)})`
 }

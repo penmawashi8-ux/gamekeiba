@@ -1,5 +1,22 @@
 import type { Metadata, Viewport } from 'next'
+import { Zen_Kaku_Gothic_New, Zen_Maru_Gothic } from 'next/font/google'
 import './globals.css'
+
+// サイト共通の書体。next/font は取得したファイルを自前で配信するので、
+// 表示のときに Google へ取りに行かず、文字の入れ替わり（ちらつき）も出ない。
+// 本文は角ゴシック、見出しは丸ゴシック。駄菓子屋の値札の字に寄せている。
+const body = Zen_Kaku_Gothic_New({
+  weight: ['400', '500', '700'],
+  subsets: ['latin'],
+  variable: '--font-body',
+  display: 'swap',
+})
+const head = Zen_Maru_Gothic({
+  weight: ['700', '900'],
+  subsets: ['latin'],
+  variable: '--font-head',
+  display: 'swap',
+})
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://gamekeiba.boardgamecat.com'),
@@ -18,13 +35,13 @@ export const metadata: Metadata = {
 
 // themeColor は metadata では非推奨（Next.js 14 以降）。viewport に移す。
 export const viewport: Viewport = {
-  themeColor: '#d1d5db',
+  themeColor: '#fff3d6',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ja">
-      <body className="min-h-screen bg-gray-300">{children}</body>
+    <html lang="ja" className={`${body.variable} ${head.variable}`}>
+      <body className="min-h-screen">{children}</body>
     </html>
   )
 }

@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import Icon from '@/components/Icon'
+import { badgeBg, textOn } from '@/lib/contrast'
 import type { HorseInfo, Bet } from '@/types/game'
 import type { UserState } from '@/types/game'
 
@@ -34,10 +36,10 @@ export default function BettingPanel({ horses, winOdds, showOdds, user, onBet, d
   const selectedShowRange = (betType === 'show' && selectedHorse) ? showOdds[String(selectedHorse)] ?? null : null
 
   return (
-    <div className="bg-white border border-gray-200 rounded-lg p-4 space-y-4 h-full">
+    <div className="bg-[#fffaf0] border-2 border-[#4a3524] rounded-lg p-4 space-y-4 h-full">
       <div className="flex items-center justify-between">
-        <h2 className="text-gray-900 font-bold text-lg">馬券購入</h2>
-        <span className="text-yellow-600 font-mono text-sm">
+        <h2 className="text-[#4a3524] font-bold text-lg">馬券購入</h2>
+        <span className="text-[#8f6305] font-mono text-sm">
           残高 ¥{user.balance.toLocaleString()}
         </span>
       </div>
@@ -50,8 +52,8 @@ export default function BettingPanel({ horses, winOdds, showOdds, user, onBet, d
             onClick={() => setBetType(bt)}
             className={`flex-1 py-2 rounded font-bold text-sm transition
               ${betType === bt
-                ? 'bg-yellow-400 text-black'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                ? 'bg-[#ffd277] text-[#4a3524]'
+                : 'bg-[#fdeec9] text-[#5c4733] hover:bg-[#f3dfb0]'
               }`}
           >
             {bt === 'win' ? '単勝' : '複勝'}
@@ -69,7 +71,7 @@ export default function BettingPanel({ horses, winOdds, showOdds, user, onBet, d
             style={{
               borderColor: visibleBorderColor(h.color),
               ...(selectedHorse === h.number && {
-                boxShadow: `0 0 0 3px ${visibleBorderColor(h.color)}, 0 4px 14px ${visibleBorderColor(h.color)}88`,
+                boxShadow: `0 0 0 3px ${visibleBorderColor(h.color)}, 3px 3px 0 #4a3524`,
                 backgroundColor: visibleBorderColor(h.color) + '22',
               }),
             }}
@@ -81,19 +83,19 @@ export default function BettingPanel({ horses, winOdds, showOdds, user, onBet, d
               ${disabled ? 'cursor-not-allowed' : ''}`}
           >
             {selectedHorse === h.number && (
-              <span className="absolute top-0.5 right-0.5 text-[9px] font-black leading-none"
-                style={{ color: visibleBorderColor(h.color) }}>✓</span>
+              <Icon name="check" size={10} className="absolute top-0.5 right-0.5"
+                style={{ color: visibleBorderColor(h.color) }} />
             )}
             <span
               className="block rounded-sm px-1 mb-0.5 text-center"
-              style={{ background: h.color, color: needsDark(h.color) ? '#000' : '#fff' }}
+              style={{ background: badgeBg(h.color), color: textOn(badgeBg(h.color)) }}
             >
               {h.number}
             </span>
-            <span className="text-gray-700 block text-center leading-tight">
+            <span className="text-[#5c4733] block text-center leading-tight">
               {h.name.slice(0, 4)}
             </span>
-            <span className="text-green-600 block text-center leading-tight" style={{ fontSize: '0.6rem' }}>
+            <span className="text-[#2f7a3c] block text-center leading-tight" style={{ fontSize: '0.6rem' }}>
               {betType === 'win'
                 ? (winOdds[String(h.number)] ? `${winOdds[String(h.number)].toFixed(1)}倍` : '-')
                 : (() => { const r = showOdds[String(h.number)]; return r ? (r[0] !== r[1] ? `${r[0].toFixed(1)}〜${r[1].toFixed(1)}倍` : `${r[0].toFixed(1)}倍`) : '-' })()
@@ -111,14 +113,14 @@ export default function BettingPanel({ horses, winOdds, showOdds, user, onBet, d
               key={p}
               onClick={() => setAmount(p)}
               className={`px-2 py-1 rounded text-xs font-bold transition
-                ${amount === p ? 'bg-yellow-400 text-black' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
+                ${amount === p ? 'bg-[#ffd277] text-[#4a3524]' : 'bg-[#fdeec9] text-[#5c4733] hover:bg-[#f3dfb0]'}`}
             >
               {p >= 1000 ? `${p / 1000}k` : p}
             </button>
           ))}
           <button
             onClick={() => setAmount(user.balance)}
-            className="px-2 py-1 rounded text-xs font-bold bg-red-700 text-white hover:bg-red-600"
+            className="px-2 py-1 rounded text-xs font-bold bg-[#a82622] text-white hover:bg-[#c22f2a]"
           >
             ALL IN
           </button>
@@ -130,22 +132,22 @@ export default function BettingPanel({ horses, winOdds, showOdds, user, onBet, d
             step={100}
             value={amount}
             onChange={e => setAmount(Math.max(0, parseInt(e.target.value) || 0))}
-            className="flex-1 bg-gray-50 text-gray-900 rounded px-3 py-1.5 text-sm font-mono border border-gray-300 focus:border-yellow-500 outline-none"
+            className="flex-1 bg-[#fffaf0] text-[#4a3524] rounded px-3 py-1.5 text-sm font-mono border border-[#d6b87f] focus:border-[#d8a01a] outline-none"
           />
-          <span className="text-gray-400 text-sm">円</span>
+          <span className="text-[#7d6446] text-sm">円</span>
         </div>
       </div>
 
       {/* expected payout */}
       {selectedHorse && (selectedWinOdds != null || selectedShowRange != null) && (
-        <div className="bg-gray-50 border border-gray-200 rounded px-3 py-2 text-sm flex justify-between items-center">
-          <span className="text-gray-500">予想払戻</span>
+        <div className="bg-[#fffaf0] border border-[#e2c893] rounded px-3 py-2 text-sm flex justify-between items-center">
+          <span className="text-[#6f563c]">予想払戻</span>
           {selectedWinOdds != null ? (
-            <span className="text-green-600 font-bold">
+            <span className="text-[#2f7a3c] font-bold">
               ¥{(Math.floor(amount * selectedWinOdds / 10) * 10).toLocaleString()}
             </span>
           ) : selectedShowRange != null ? (
-            <span className="text-green-600 font-bold text-xs">
+            <span className="text-[#2f7a3c] font-bold text-xs">
               ¥{(Math.floor(amount * selectedShowRange[0] / 10) * 10).toLocaleString()}
               {selectedShowRange[0] !== selectedShowRange[1] && <>〜¥{(Math.floor(amount * selectedShowRange[1] / 10) * 10).toLocaleString()}</>}
             </span>
@@ -159,30 +161,30 @@ export default function BettingPanel({ horses, winOdds, showOdds, user, onBet, d
         disabled={disabled || !selectedHorse}
         className={`w-full py-3 rounded-lg font-bold text-base transition
           ${disabled || !selectedHorse
-            ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-            : 'bg-yellow-400 text-black hover:bg-yellow-300 active:scale-95'
+            ? 'bg-[#f3dfb0] text-[#6f563c] cursor-not-allowed'
+            : 'bg-[#ffd277] text-[#4a3524] hover:bg-[#ffdf9c] active:scale-95'
           }`}
       >
         {disabled ? '受付終了' : '馬券を買う'}
       </button>
 
       {flash && (
-        <div className="bg-green-100 text-green-700 text-sm text-center rounded px-2 py-1 animate-pulse">
+        <div className="bg-[#dcf0d6] text-[#246330] text-sm text-center rounded px-2 py-1 animate-pulse">
           {flash}
         </div>
       )}
 
       {/* current bets */}
       {user.myBets.length > 0 && (
-        <div className="border-t border-gray-200 pt-3">
-          <p className="text-gray-500 text-xs mb-2">購入済み馬券</p>
+        <div className="border-t border-[#e2c893] pt-3">
+          <p className="text-[#6f563c] text-xs mb-2">購入済み馬券</p>
           <div className="space-y-1 max-h-32 overflow-y-auto">
             {user.myBets.map((b, i) => (
-              <div key={i} className="flex justify-between text-xs bg-gray-50 border border-gray-100 rounded px-2 py-1">
-                <span className="text-gray-700">
+              <div key={i} className="flex justify-between text-xs bg-[#fffaf0] border border-[#f0dcb0] rounded px-2 py-1">
+                <span className="text-[#5c4733]">
                   {b.bet_type === 'win' ? '単勝' : '複勝'} {b.horse}番
                 </span>
-                <span className="text-yellow-600 font-mono">¥{b.amount.toLocaleString()}</span>
+                <span className="text-[#8f6305] font-mono">¥{b.amount.toLocaleString()}</span>
               </div>
             ))}
           </div>
@@ -192,19 +194,13 @@ export default function BettingPanel({ horses, winOdds, showOdds, user, onBet, d
   )
 }
 
-function needsDark(hex: string): boolean {
-  const r = parseInt(hex.slice(1, 3), 16)
-  const g = parseInt(hex.slice(3, 5), 16)
-  const b = parseInt(hex.slice(5, 7), 16)
-  return (r * 299 + g * 587 + b * 114) / 1000 > 150
-}
 
 function visibleBorderColor(hex: string): string {
   const r = parseInt(hex.slice(1, 3), 16)
   const g = parseInt(hex.slice(3, 5), 16)
   const b = parseInt(hex.slice(5, 7), 16)
   const brightness = (r * 299 + g * 587 + b * 114) / 1000
-  if (brightness < 60)  return '#999999'
-  if (brightness > 200) return '#888888'
+  if (brightness < 60)  return '#8a7050'
+  if (brightness > 200) return '#6f563c'
   return hex
 }

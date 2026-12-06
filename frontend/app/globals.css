@@ -2,11 +2,34 @@
 @tailwind components;
 @tailwind utilities;
 
-* {
-  box-sizing: border-box;
+/* ボドゲ広場の共通の地。駄菓子屋の紙に、薄い水玉を刷る。
+   点の大きさと間隔はハブ（hub/src/index.css）と同じ 2.5px / 18px。
+   揃えないと、ハブから入ったときに地の模様が変わって別サイトに見える。
+   グラデーションではなく柄なので、拡大しても帯が出ない。 */
+:root {
+  --paper: #fff3d6;
+  --dot:   #f1ddae;
+  --card:  #fffaf0;
+  --ink:   #4a3524;
+  --ink-mid: #5c4733;
+  color-scheme: light;
 }
 
+* { box-sizing: border-box; }
+
 body {
-  background: #d1d5db;
-  color: #111827;
+  background-color: var(--paper);
+  background-image: radial-gradient(var(--dot) 2.5px, transparent 2.6px);
+  background-size: 18px 18px;
+  color: var(--ink);
+  font-family: var(--font-body), system-ui, sans-serif;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-head), var(--font-body), system-ui, sans-serif;
+}
+
+/* 影はぼかさず、右下へずらす。紙に貼った札の影の出かた。 */
+.shadow-xl, .shadow-2xl {
+  box-shadow: 4px 4px 0 var(--ink) !important;
 }

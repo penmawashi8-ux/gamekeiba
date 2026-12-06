@@ -7,6 +7,7 @@ import {
 } from '@/lib/handoff'
 import { useGameSocket } from '@/hooks/useGameSocket'
 import { useVersionCheck } from '@/hooks/useVersionCheck'
+import Icon from '@/components/Icon'
 import GameCanvas from '@/components/GameCanvas'
 import BettingPanel from '@/components/BettingPanel'
 import OddsTable from '@/components/OddsTable'
@@ -17,12 +18,12 @@ function LoginScreen({ onJoin }: { onJoin: (name: string) => void }) {
   const [name, setName] = useState('')
   const submit = () => { const n = name.trim(); if (n) onJoin(n) }
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-300 px-4">
-      <div className="bg-white border border-gray-200 rounded-2xl p-8 w-full max-w-sm shadow-xl">
+    <div className="min-h-screen flex items-center justify-center px-4">
+      <div className="bg-[#fffaf0] border-2 border-[#4a3524] rounded-2xl p-8 w-full max-w-sm shadow-xl">
         <div className="text-center mb-6">
-          <div className="text-5xl mb-3">🏇</div>
-          <h1 className="text-gray-900 text-2xl font-bold tracking-tight">競馬ゲーム</h1>
-          <p className="text-gray-500 text-sm mt-1">リアルタイム馬券ゲーム</p>
+          <Icon name="horse" size={56} className="mx-auto mb-3 text-[#4a3524]" />
+          <h1 className="text-[#4a3524] text-2xl font-bold tracking-tight">競馬ゲーム</h1>
+          <p className="text-[#6f563c] text-sm mt-1">リアルタイム馬券ゲーム</p>
         </div>
         <div className="space-y-3">
           <input
@@ -30,19 +31,19 @@ function LoginScreen({ onJoin }: { onJoin: (name: string) => void }) {
             onChange={e => setName(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && submit()}
             maxLength={20}
-            className="w-full bg-gray-50 text-gray-900 rounded-xl px-4 py-3 border border-gray-300
-              focus:border-yellow-500 focus:ring-1 focus:ring-yellow-400/30 outline-none
-              text-center text-base placeholder:text-gray-400"
+            className="w-full bg-[#fffaf0] text-[#4a3524] rounded-xl px-4 py-3 border border-[#d6b87f]
+              focus:border-[#d8a01a] focus:ring-1 focus:ring-[#ffd277]/60 outline-none
+              text-center text-base placeholder:text-[#7d6446]"
             autoFocus
           />
           <button onClick={submit} disabled={!name.trim()}
-            className="w-full py-3 bg-yellow-400 text-black font-bold rounded-xl text-base
-              hover:bg-yellow-300 active:scale-95 transition-all
+            className="w-full py-3 bg-[#ffd277] text-[#4a3524] font-bold rounded-xl text-base
+              hover:bg-[#ffdf9c] active:scale-95 transition-all
               disabled:opacity-30 disabled:cursor-not-allowed">
             参加する
           </button>
         </div>
-        <p className="text-center text-gray-400 text-xs mt-5">
+        <p className="text-center text-[#7d6446] text-xs mt-5">
           初回参加で ¥10,000 付与 · 単勝・複勝で勝負！
         </p>
       </div>
@@ -54,23 +55,23 @@ function PhaseBar({ phase, countdown, raceNumber }: { phase: string; countdown: 
   const mm = String(Math.floor(countdown / 60)).padStart(2, '0')
   const ss = String(countdown % 60).padStart(2, '0')
   const phaseLabel: Record<string, { label: string; color: string }> = {
-    waiting: { label: '待機中',     color: 'text-gray-500' },
-    betting: { label: '馬券受付中', color: 'text-emerald-600' },
-    racing:  { label: 'レース中',   color: 'text-red-600' },
-    results: { label: '結果発表',   color: 'text-blue-600' },
+    waiting: { label: '待機中',     color: 'text-[#6f563c]' },
+    betting: { label: '馬券受付中', color: 'text-[#2f7a3c]' },
+    racing:  { label: 'レース中',   color: 'text-[#b82a25]' },
+    results: { label: '結果発表',   color: 'text-[#2f6aa8]' },
   }
   const b = phaseLabel[phase] ?? phaseLabel.waiting
   return (
     <div className="flex items-center gap-2 flex-wrap">
       {raceNumber > 0 && (
-        <span className="text-xs font-semibold text-gray-500">第{raceNumber}R</span>
+        <span className="text-xs font-semibold text-[#6f563c]">第{raceNumber}R</span>
       )}
       <span className={`text-xs font-bold ${b.color}`}>{b.label}</span>
       {phase === 'betting' && countdown > 0 && (
-        <span className="text-yellow-600 font-mono text-sm font-bold tabular-nums">{mm}:{ss}</span>
+        <span className="text-[#8f6305] font-mono text-sm font-bold tabular-nums">{mm}:{ss}</span>
       )}
       {phase === 'results' && countdown > 0 && (
-        <span className="text-gray-500 text-xs">次まで {ss}秒</span>
+        <span className="text-[#6f563c] text-xs">次まで {ss}秒</span>
       )}
     </div>
   )
@@ -80,8 +81,8 @@ function PhaseBar({ phase, countdown, raceNumber }: { phase: string; countdown: 
 function MaintenanceBanner({ at, active }: { at: number | null; active: boolean }) {
   if (active) {
     return (
-      <div className="bg-indigo-50 border-b border-indigo-200 text-indigo-800 text-center py-2 text-sm px-4">
-        🔧 メンテナンス中です。数分で自動的に再開します（所持金はそのまま残ります）
+      <div className="bg-[#eeecf9] border-b border-[#c7c1e6] text-[#3e3a85] text-center py-2 text-sm px-4">
+        <Icon name="tools" size={16} className="inline-block align-[-2px] mr-1.5" />メンテナンス中です。数分で自動的に再開します（所持金はそのまま残ります）
       </div>
     )
   }
@@ -89,8 +90,8 @@ function MaintenanceBanner({ at, active }: { at: number | null; active: boolean 
   const t = new Date(at)
   const hhmm = `${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}`
   return (
-    <div className="bg-indigo-50 border-b border-indigo-200 text-indigo-800 text-center py-2 text-sm px-4">
-      🔧 {hhmm} 以降、そのとき進行中のレースが終わったらメンテナンスに入ります（数分で再開）
+    <div className="bg-[#eeecf9] border-b border-[#c7c1e6] text-[#3e3a85] text-center py-2 text-sm px-4">
+      <Icon name="tools" size={16} className="inline-block align-[-2px] mr-1.5" />{hhmm} 以降、そのとき進行中のレースが終わったらメンテナンスに入ります（数分で再開）
     </div>
   )
 }
@@ -109,12 +110,12 @@ function isNightJST(): boolean {
 
 function NightScreen() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-300 px-4">
+    <div className="min-h-screen flex items-center justify-center px-4">
       <div className="text-center">
-        <div className="text-7xl mb-6">🌙</div>
-        <h1 className="text-gray-900 text-2xl font-bold mb-2">おやすみ中</h1>
-        <p className="text-gray-500 text-sm mb-1">現在サーバーはお休みしています</p>
-        <p className="text-gray-400 text-xs">
+        <Icon name="moon" size={76} className="mx-auto mb-6 text-[#4a3524]" />
+        <h1 className="text-[#4a3524] text-2xl font-bold mb-2">おやすみ中</h1>
+        <p className="text-[#6f563c] text-sm mb-1">現在サーバーはお休みしています</p>
+        <p className="text-[#7d6446] text-xs">
           毎日 {NIGHT_END_JST}:00 〜 翌 {NIGHT_START_JST}:00（JST）に営業しています
         </p>
       </div>
@@ -146,19 +147,22 @@ function resumeLabel(): string {
 
 function PausedScreen() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-300 px-4">
+    <div className="min-h-screen flex items-center justify-center px-4">
       <div className="text-center max-w-sm">
-        <div className="text-7xl mb-6">🐴💤</div>
-        <h1 className="text-gray-900 text-2xl font-bold mb-3">ただいま休止中です</h1>
-        <p className="text-gray-600 text-sm mb-1">
+        <div className="flex items-end justify-center gap-1 mb-6 text-[#4a3524]">
+          <Icon name="horse" size={72} />
+          <Icon name="zzz" size={34} className="mb-3" />
+        </div>
+        <h1 className="text-[#4a3524] text-2xl font-bold mb-3">ただいま休止中です</h1>
+        <p className="text-[#5c4733] text-sm mb-1">
           一時的にお休みしています。
         </p>
-        <p className="text-gray-600 text-sm mb-4">
+        <p className="text-[#5c4733] text-sm mb-4">
           {/* 再開予定は PAUSED_UNTIL から出す。ここに日付を直接書くと、
               設定だけ変えたときに食い違った案内が出る。 */}
           <span className="font-bold">{resumeLabel()}</span>に再開予定です。
         </p>
-        <p className="text-gray-400 text-xs">再開したらこの画面のまま自動でつながります</p>
+        <p className="text-[#7d6446] text-xs">再開したらこの画面のまま自動でつながります</p>
       </div>
     </div>
   )
@@ -166,20 +170,20 @@ function PausedScreen() {
 
 function BrokeModal({ onReset, onDismiss }: { onReset: () => void; onDismiss: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm px-4">
-      <div className="bg-white border border-gray-200 rounded-2xl p-7 w-full max-w-xs shadow-2xl text-center">
-        <div className="text-4xl mb-3">💸</div>
-        <h2 className="text-gray-900 text-lg font-bold mb-1">所持金が尽きました</h2>
-        <p className="text-gray-500 text-sm mb-5">¥10,000 にリセットしますか？</p>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#4a3524]/70 backdrop-blur-sm px-4">
+      <div className="bg-[#fffaf0] border-2 border-[#4a3524] rounded-2xl p-7 w-full max-w-xs shadow-2xl text-center">
+        <Icon name="coingone" size={44} className="mx-auto mb-3 text-[#b82a25]" />
+        <h2 className="text-[#4a3524] text-lg font-bold mb-1">所持金が尽きました</h2>
+        <p className="text-[#6f563c] text-sm mb-5">¥10,000 にリセットしますか？</p>
         <div className="flex gap-3">
           <button onClick={onDismiss}
-            className="flex-1 py-2.5 rounded-xl bg-gray-300 text-gray-700 text-sm font-semibold
-              hover:bg-gray-300 active:scale-95 transition-all">
+            className="flex-1 py-2.5 rounded-xl bg-[#fff3d6] text-[#5c4733] text-sm font-semibold
+              hover:bg-[#fff3d6] active:scale-95 transition-all">
             このまま続ける
           </button>
           <button onClick={onReset}
-            className="flex-1 py-2.5 rounded-xl bg-yellow-400 text-black text-sm font-bold
-              hover:bg-yellow-300 active:scale-95 transition-all">
+            className="flex-1 py-2.5 rounded-xl bg-[#ffd277] text-[#4a3524] text-sm font-bold
+              hover:bg-[#ffdf9c] active:scale-95 transition-all">
             リセット
           </button>
         </div>
@@ -279,43 +283,43 @@ export default function Home() {
   const isResults = game.phase === 'results'
 
   return (
-    <div className="min-h-screen bg-gray-300 text-gray-900">
+    <div className="min-h-screen text-[#4a3524]">
       {showBrokeModal && <BrokeModal onReset={handleRestore} onDismiss={() => setBrokeAcknowledged(true)} />}
-      <header className="sticky top-0 z-40 bg-gray-100/95 backdrop-blur border-b border-gray-300">
+      <header className="sticky top-0 z-40 bg-[#fdeec9]/95 backdrop-blur border-b border-[#d6b87f]">
         <div className="max-w-5xl mx-auto px-3 py-2 flex items-center gap-3">
           <div className="flex-1 min-w-0">
             <PhaseBar phase={game.phase} countdown={game.countdown} raceNumber={game.raceNumber} />
           </div>
           <div className="flex items-center gap-3 shrink-0">
-            <span className="hidden sm:flex items-center gap-1 text-xs text-gray-500">
-              <span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block" />
+            <span className="hidden sm:flex items-center gap-1 text-xs text-[#6f563c]">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#3a9a4e] inline-block" />
               {game.online}人
             </span>
             <div className="text-right">
               <button onClick={handleChangeName}
-                className="text-gray-500 text-xs leading-none mb-0.5 hover:text-gray-800 transition-colors cursor-pointer">
+                className="text-[#6f563c] text-xs leading-none mb-0.5 hover:text-[#4a3524] transition-colors cursor-pointer">
                 {user.displayName}
               </button>
-              <div className="text-yellow-600 font-mono font-bold text-sm leading-none">¥{user.balance.toLocaleString()}</div>
+              <div className="text-[#8f6305] font-mono font-bold text-sm leading-none">¥{user.balance.toLocaleString()}</div>
             </div>
-            <div className={`w-2 h-2 rounded-full shrink-0 ${connected ? 'bg-green-500' : 'bg-red-500'}`} />
+            <div className={`w-2 h-2 rounded-full shrink-0 ${connected ? 'bg-[#3a9a4e]' : 'bg-[#d14b3f]'}`} />
           </div>
         </div>
       </header>
       <MaintenanceBanner at={game.maintenance.at} active={game.maintenance.active} />
       {connPhase === 'waking' && !connected && (
-        <div className="bg-amber-50 border-b border-amber-200 text-amber-800 text-center py-2 text-sm px-4">
+        <div className="bg-[#fdf1d4] border-b border-[#ecd6a0] text-[#7a5410] text-center py-2 text-sm px-4">
           サーバーを起動しています…（最大1分ほどかかります）
         </div>
       )}
       {error && connPhase !== 'waking' && (
-        <div className="bg-red-50 border-b border-red-200 text-red-700 py-2 text-sm px-4
+        <div className="bg-[#fdeee9] border-b border-[#edc3b8] text-[#a82622] py-2 text-sm px-4
           flex items-center justify-center gap-3 flex-wrap text-center">
           <span className="break-all">{error}</span>
           {(connPhase === 'unreachable' || connPhase === 'misconfigured') && (
             <button onClick={retry}
-              className="shrink-0 px-3 py-1 rounded-lg bg-red-600 text-white text-xs font-bold
-                hover:bg-red-500 active:scale-95 transition-all">
+              className="shrink-0 px-3 py-1 rounded-lg bg-[#c22f2a] text-white text-xs font-bold
+                hover:bg-[#d14b3f] active:scale-95 transition-all">
               再試行
             </button>
           )}
@@ -323,27 +327,27 @@ export default function Home() {
       )}
       {updateAvailable && (
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3
-          bg-blue-600 text-white text-sm font-medium px-5 py-3 rounded-xl shadow-xl">
+          bg-[#2f6aa8] text-white text-sm font-medium px-5 py-3 rounded-xl shadow-xl">
           <span>新しいバージョンがあります</span>
           <button onClick={() => { window.location.href = window.location.pathname + '?_v=' + Date.now() }}
-            className="bg-white text-blue-700 px-3 py-1 rounded-lg text-xs font-bold hover:bg-blue-50 active:scale-95 transition-all">
+            className="bg-[#fffaf0] text-[#245685] px-3 py-1 rounded-lg text-xs font-bold hover:bg-[#e9f1f9] active:scale-95 transition-all">
             更新
           </button>
         </div>
       )}
       {toast && (
         <div className={`fixed top-14 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-xl shadow-xl text-sm font-bold
-          ${toast.type === 'win' ? 'bg-emerald-600 text-white' : 'bg-gray-800 text-gray-200'}`}>
+          ${toast.type === 'win' ? 'bg-[#2f7a3c] text-white' : 'bg-[#4a3524] text-[#fff3d6]'}`}>
           {toast.msg}
         </div>
       )}
       {restoreError && (
-        <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-xl shadow-xl text-sm font-bold bg-red-700 text-white">
+        <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-xl shadow-xl text-sm font-bold bg-[#a82622] text-white">
           {restoreError}
         </div>
       )}
       <main className="max-w-5xl mx-auto p-3 space-y-3">
-        <div className="rounded-xl overflow-hidden ring-1 ring-black/5 shadow-xl">
+        <div className="rounded-xl overflow-hidden border-2 border-[#4a3524] shadow-xl">
           <GameCanvas phase={game.phase} horses={game.horses} positions={game.positions}
             raceRanking={game.raceRanking} countdown={game.countdown} />
         </div>
