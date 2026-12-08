@@ -13,10 +13,13 @@ import BettingPanel from '@/components/BettingPanel'
 import OddsTable from '@/components/OddsTable'
 import Leaderboard from '@/components/Leaderboard'
 import ResultsPanel from '@/components/ResultsPanel'
+import { nameError } from '@/lib/ngName'
 
 function LoginScreen({ onJoin }: { onJoin: (name: string) => void }) {
   const [name, setName] = useState('')
-  const submit = () => { const n = name.trim(); if (n) onJoin(n) }
+  // 下ネタの名前は順位表にも残るので、入力の時点で止める
+  const nameNg = nameError(name)
+  const submit = () => { const n = name.trim(); if (n && !nameNg) onJoin(n) }
   return (
     <div className="min-h-screen flex items-center justify-center px-4">
       <div className="bg-[#fffaf0] border-2 border-[#4a3524] rounded-2xl p-8 w-full max-w-sm shadow-xl">
@@ -36,7 +39,10 @@ function LoginScreen({ onJoin }: { onJoin: (name: string) => void }) {
               text-center text-base placeholder:text-[#7d6446]"
             autoFocus
           />
-          <button onClick={submit} disabled={!name.trim()}
+          {nameNg && (
+            <p className="text-[#c0392f] text-xs text-center leading-relaxed">{nameNg}</p>
+          )}
+          <button onClick={submit} disabled={!name.trim() || !!nameNg}
             className="w-full py-3 bg-[#ffd277] text-[#4a3524] font-bold rounded-xl text-base
               hover:bg-[#ffdf9c] active:scale-95 transition-all
               disabled:opacity-30 disabled:cursor-not-allowed">

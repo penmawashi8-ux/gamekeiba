@@ -15,6 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from game_engine import GameEngine
 from user_manager import public_id
+from ng_name import safe_name
 
 logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -298,7 +299,9 @@ async def ws_endpoint(websocket: WebSocket):
             await websocket.close(code=1003)
             return
 
-        name       = str(msg.get("name", "名無し"))[:20].strip() or "名無し"
+        # 下ネタの名前は順位表にも出るので、受け取った時点で差し替える。
+        # WebSocket に直接つながれると画面側の検査は効かない
+        name       = safe_name(str(msg.get("name", "名無し"))[:20].strip(), "名無し")
         session_id = str(msg.get("session_id", ""))[:36]
         user_id    = session_id if session_id else str(uuid.uuid4())
 

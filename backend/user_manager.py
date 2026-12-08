@@ -9,6 +9,8 @@ Render の無課金プランはディスクが一時領域で、再デプロイ�
 import hashlib
 import os
 import sqlite3
+
+from ng_name import safe_name
 import threading
 import time
 import logging
@@ -232,16 +234,26 @@ class UserManager:
         except Exception as e:
             logger.warning("usersを読み込めません（DBが落ちている可能性）: %s", e)
             return
+        fixed = 0
         with self._cache_lock:
             for uid, name, balance, created, updated, broke in rows:
+                # この決まりを入れる前に保存された名前も、読み込んだ時点で差し替える。
+                # 直したものは _dirty に入れて、次の書き出しでDBにも反映する
+                clean = safe_name(name)
                 # DBにある値を正とする。読めていなかった間にメモリだけで
                 # 作られた人は、DBに無ければそのまま残す（次の書き出しで入る）
                 self._cache[uid] = {
-                    "display_name": name, "balance": balance,
+                    "display_name": clean, "balance": balance,
                     "created_at": created, "updated_at": updated, "broke_at": broke,
                 }
-                self._dirty.discard(uid)
+                if clean != name:
+                    fixed += 1
+                    self._dirty.add(uid)
+                else:
+                    self._dirty.discard(uid)
             self._loaded = True
+        if fixed:
+            logger.info("使えない名前を %d 件 差し替えました", fixed)
 
     def _flusher(self):
         while True:
@@ -311,6 +323,8 @@ class UserManager:
     # ── 以下、外から使う操作（すべてメモリ上で完結する） ──────────────
 
     def get_or_create_user(self, user_id: str, display_name: str) -> dict:
+        # 下ネタの名前はここで差し替える。順位表にも出るため、保存する前に通す
+        display_name = safe_name(display_name)
         with self._cache_lock:
             u = self._cache.get(user_id)
             if u is None:
