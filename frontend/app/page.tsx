@@ -13,10 +13,12 @@ import BettingPanel from '@/components/BettingPanel'
 import OddsTable from '@/components/OddsTable'
 import Leaderboard from '@/components/Leaderboard'
 import ResultsPanel from '@/components/ResultsPanel'
+import RulesSheet from '@/components/RulesSheet'
 import { nameError } from '@/lib/ngName'
 
 function LoginScreen({ onJoin }: { onJoin: (name: string) => void }) {
   const [name, setName] = useState('')
+  const [showRules, setShowRules] = useState(false)
   // 下ネタの名前は順位表にも残るので、入力の時点で止める
   const nameNg = nameError(name)
   const submit = () => { const n = name.trim(); if (n && !nameNg) onJoin(n) }
@@ -52,6 +54,15 @@ function LoginScreen({ onJoin }: { onJoin: (name: string) => void }) {
         <p className="text-center text-[#7d6446] text-xs mt-5">
           初回参加で ¥10,000 付与 · 単勝・複勝で勝負！
         </p>
+        <button
+          type="button"
+          onClick={() => setShowRules(true)}
+          className="w-full mt-3 py-2.5 rounded-xl bg-[#fff3d6] text-[#5c4733] text-sm font-semibold
+            border border-[#d6b87f] hover:bg-[#f3dfb0] active:scale-95 transition-all"
+        >
+          あそびかたを読む
+        </button>
+        <RulesSheet open={showRules} onClose={() => setShowRules(false)} />
         {/* ボドゲ広場へ。記事の中（iframe）で開かれていても親ごと移動させたいので _top */}
         <p className="text-center mt-4">
           <a
@@ -214,6 +225,8 @@ export default function Home() {
   const [playerName, setPlayerName] = useState<string | null>(null)
   const [toast, setToast] = useState<{ msg: string; type: 'win' | 'lose' } | null>(null)
   const [brokeAcknowledged, setBrokeAcknowledged] = useState(false)
+  // あそびかた。買っている最中にも開けるようにしておく
+  const [showRules, setShowRules] = useState(false)
   const [isNight, setIsNight] = useState(false)
   const [paused, setPaused] = useState(false)
   // 夜間は接続しない（サーバーは休止中。無駄な再接続でインスタンスを起こさない）
@@ -318,10 +331,21 @@ export default function Home() {
               </button>
               <div className="text-[#8f6305] font-mono font-bold text-sm leading-none">¥{user.balance.toLocaleString()}</div>
             </div>
+            {/* 買っている最中でもルールを読めるように */}
+            <button
+              type="button"
+              onClick={() => setShowRules(true)}
+              aria-label="あそびかた"
+              title="あそびかた"
+              className="shrink-0 text-[#6f563c] hover:text-[#4a3524] transition-colors p-1"
+            >
+              <Icon name="help" size={18} />
+            </button>
             <div className={`w-2 h-2 rounded-full shrink-0 ${connected ? 'bg-[#3a9a4e]' : 'bg-[#d14b3f]'}`} />
           </div>
         </div>
       </header>
+      <RulesSheet open={showRules} onClose={() => setShowRules(false)} />
       <MaintenanceBanner at={game.maintenance.at} active={game.maintenance.active} />
       {connPhase === 'waking' && !connected && (
         <div className="bg-[#fdf1d4] border-b border-[#ecd6a0] text-[#7a5410] text-center py-2 text-sm px-4">
