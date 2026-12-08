@@ -52,6 +52,16 @@ function LoginScreen({ onJoin }: { onJoin: (name: string) => void }) {
         <p className="text-center text-[#7d6446] text-xs mt-5">
           初回参加で ¥10,000 付与 · 単勝・複勝で勝負！
         </p>
+        {/* ボドゲ広場へ。記事の中（iframe）で開かれていても親ごと移動させたいので _top */}
+        <p className="text-center mt-4">
+          <a
+            href="https://boardgamecat.com"
+            target="_top"
+            className="text-[#6f563c] text-xs underline underline-offset-4"
+          >
+            ← ボドゲ広場へもどる
+          </a>
+        </p>
       </div>
     </div>
   )
