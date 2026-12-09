@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, memo } from 'react'
 
 import { PlaceBadge } from '@/components/Icon'
 
@@ -20,7 +20,7 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'total',  label: 'トータル' },
 ]
 
-export default function Leaderboard({ leaderboard, onlineLeaderboard, myName, myPublicId }: Props) {
+function Leaderboard({ leaderboard, onlineLeaderboard, myName, myPublicId }: Props) {
   const [tab, setTab] = useState<Tab>('online')
   const rows = tab === 'online' ? onlineLeaderboard : leaderboard
   // 名前は重複しうるので識別子で見分ける。識別子が無い（古いサーバー）ときだけ名前で比べる
@@ -74,3 +74,7 @@ export default function Leaderboard({ leaderboard, onlineLeaderboard, myName, my
     </div>
   )
 }
+
+// レース中は位置情報が毎秒5回届き、そのたびに画面全体が作り直されていた。
+// ここは位置に関係しないので、受け取る値が変わらない限り作り直さない。
+export default memo(Leaderboard)

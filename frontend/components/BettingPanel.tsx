@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, memo } from 'react'
 import Icon from '@/components/Icon'
 import { badgeBg, textOn } from '@/lib/contrast'
 import type { HorseInfo, Bet } from '@/types/game'
@@ -17,7 +17,7 @@ interface Props {
 
 const PRESETS = [100, 500, 1000, 5000, 10000]
 
-export default function BettingPanel({ horses, winOdds, showOdds, user, onBet, disabled }: Props) {
+function BettingPanel({ horses, winOdds, showOdds, user, onBet, disabled }: Props) {
   const [selectedHorse, setSelectedHorse] = useState<number | null>(null)
   const [betType, setBetType] = useState<'win' | 'show'>('win')
   const [amount, setAmount] = useState(500)
@@ -204,3 +204,7 @@ function visibleBorderColor(hex: string): string {
   if (brightness > 200) return '#6f563c'
   return hex
 }
+
+// レース中は位置情報が毎秒5回届き、そのたびに画面全体が作り直されていた。
+// ここは位置に関係しないので、受け取る値が変わらない限り作り直さない。
+export default memo(BettingPanel)

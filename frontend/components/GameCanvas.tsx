@@ -16,6 +16,22 @@ const LANE_H    = 38
 const PAD_LEFT  = 46
 const PAD_RIGHT = 42
 
+// ── 馬の作り置き（スプライト）──
+//
+// 馬1頭は、しっぽ・脚4本・胴・首・たてがみ・頭・耳・目・騎手で40個ほどの
+// 図形でできている。これを毎フレーム全頭ぶん描き直すと、実機相当の速さ
+// （CPU 1/6）で 41fps まで落ちて、12秒に85回つっかえていた。
+//
+// 脚の動きは sin(animT * 14) なので、animT が 2π/14 進むと同じ形に戻る。
+// つまり馬の見た目は「色 × このひと回りのどこか」だけで決まる。
+// そこで1周ぶんを PHASES 枚に割って最初に描いておき、毎フレームは
+// 貼るだけにする。1頭あたり40回の作図が1回の貼り付けになる。
+const PHASES = 12
+const CYCLE  = (Math.PI * 2) / 14   // 脚がひと回りするのにかかる animT
+// 貼り付け位置の基準。しっぽの先（cx-36）から鼻先（cx+49）、
+// 耳の先（cy-36）から蹄（cy+26）までが収まる大きさにしてある。
+const SP_W = 100, SP_H = 80, SP_OX = 44, SP_OY = 44
+
 export default function GameCanvas({ phase, horses, positions, raceRanking, countdown }: Props) {
   const canvasRef  = useRef<HTMLCanvasElement>(null)
   const animRef    = useRef<number>(0)
@@ -24,6 +40,14 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
   // 直近2回の受信から速さを出して先読みし、そこへ毎フレーム寄せて60fpsの滑らかさを保つ。
   const dispProg   = useRef<Record<string, number>>({})
   const recv       = useRef<Record<string, { p: number; t: number; v: number }>>({})
+
+  // 馬の作り置き。出走馬が変わったときだけ作り直す
+  const sprites = useRef<{ key: string; map: Map<number, HTMLCanvasElement[]> }>({ key: '', map: new Map() })
+  // カメラ（見ている位置）。先頭の進捗をそのまま使うと、補間のぶれが
+  // そのまま画面全体の揺れになるので、ここでもう一段ならす
+  const camRef = useRef<number | null>(null)
+  // 走っていない間は中身が動かない。前回と同じなら描き直さない
+  const lastSig = useRef('')
 
   const stateRef = useRef({ phase, horses, positions, raceRanking, countdown })
   useEffect(() => {
@@ -68,6 +92,25 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
       const W      = canvas.width
       const H      = canvas.height
       const trackW = W - PAD_LEFT - PAD_RIGHT
+
+      // 出走馬が変わったら作り置きを作り直す
+      const spKey = horses.map(h => `${h.number}:${h.color}`).join(',')
+      if (spKey !== sprites.current.key) {
+        sprites.current = { key: spKey, map: buildSprites(horses) }
+      }
+
+      // 走っていない間、画面の中身は動かない。毎フレーム塗り直す意味がないので、
+      // 変わったときだけ描く（投票受付はレース本体より長く、ここが効く）
+      if (phase !== 'racing') {
+        const sig = [phase, spKey, W, H, raceRanking.join('-')].join('|')
+        if (sig === lastSig.current) {
+          animRef.current = requestAnimationFrame(draw)
+          return
+        }
+        lastSig.current = sig
+      } else {
+        lastSig.current = ''
+      }
 
       ctx.fillStyle = '#1e5c33'
       ctx.fillRect(0, 0, W, H)
@@ -148,10 +191,21 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
         const progOf = (num: number) => shown[String(num)] ?? 0
 
         // Camera follows the pack — zooms in to 60% of track width
+        //
+        // 先頭の進捗をそのままカメラにすると、補間の揺らぎ（±12%ほど）が
+        // 1/VIEW 倍に拡大されて画面全体に乗り、他の馬もゴール線も小刻みに
+        // 揺れて見える。先頭が入れ替わった瞬間にも値が飛ぶ。
+        // そこでカメラだけ別にならし、後ろへは戻さない（レースは進む一方）。
         const allProg = horses.map(h => progOf(h.number))
         const leadProg = Math.max(...allProg, 0.02)
         const VIEW = 0.6
-        const camStart = Math.max(0, Math.min(leadProg - VIEW * 0.75, 1 - VIEW))
+        const rawCam = Math.max(0, Math.min(leadProg - VIEW * 0.75, 1 - VIEW))
+        const camK = 1 - Math.exp(-4 * dt)
+        const prevCam = camRef.current
+        const camStart = prevCam === null || rawCam < prevCam - 0.05
+          ? rawCam
+          : Math.max(prevCam, prevCam + (rawCam - prevCam) * camK)
+        camRef.current = camStart
         const camScale = 1 / VIEW
 
         // Scrolling ground lines for motion feel
@@ -244,7 +298,7 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
             ctx.globalAlpha = 1
           }
 
-          drawHorse(ctx, horseX, y, h, localAnimT.current[h.number])
+          blitHorse(ctx, sprites.current.map, h, horseX, y, localAnimT.current[h.number])
         })
 
         ctx.restore()
@@ -278,7 +332,7 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
           const rank = raceRanking.indexOf(h.number) + 1
           const y = 10 + i * LANE_H + LANE_H / 2
           const progress = rank === 1 ? 1.0 : Math.max(0.55, 1.0 - (rank - 1) * 0.05)
-          drawHorse(ctx, PAD_LEFT + progress * trackW - 46, y, h, 0)
+          blitHorse(ctx, sprites.current.map, h, PAD_LEFT + progress * trackW - 46, y, 0)
           if (rank >= 1 && rank <= 3) {
             const rc = ['#ffd277','#ded2bd','#c9833a']
             ctx.fillStyle = rc[rank - 1]
@@ -303,6 +357,43 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
       style={{ height: Math.max(horses.length * LANE_H + 20, 180), display: 'block' }}
     />
   )
+}
+
+/** 出走馬ぶんの作り置きを作る。1頭につき、脚のひと回りを PHASES 枚に割ったもの。 */
+function buildSprites(horses: HorseInfo[]): Map<number, HTMLCanvasElement[]> {
+  const map = new Map<number, HTMLCanvasElement[]>()
+  for (const h of horses) {
+    const frames: HTMLCanvasElement[] = []
+    for (let i = 0; i < PHASES; i++) {
+      const c = document.createElement('canvas')
+      c.width = SP_W
+      c.height = SP_H
+      const cx = c.getContext('2d')
+      if (cx) drawHorse(cx, SP_OX, SP_OY, h, (i / PHASES) * CYCLE)
+      frames.push(c)
+    }
+    map.set(h.number, frames)
+  }
+  return map
+}
+
+/** 作り置きから、いまの脚の位置に合う1枚を貼る。無ければその場で描く。 */
+function blitHorse(
+  ctx: CanvasRenderingContext2D,
+  map: Map<number, HTMLCanvasElement[]>,
+  horse: HorseInfo,
+  cx: number,
+  cy: number,
+  animT: number,
+) {
+  const frames = map.get(horse.number)
+  if (!frames || frames.length === 0) {
+    drawHorse(ctx, cx, cy, horse, animT)
+    return
+  }
+  // animT を1周ぶんに畳んでから、何枚目かを出す
+  const i = Math.floor(((animT % CYCLE) / CYCLE) * PHASES + PHASES) % PHASES
+  ctx.drawImage(frames[i], Math.round(cx - SP_OX), Math.round(cy - SP_OY))
 }
 
 function drawHorse(ctx: CanvasRenderingContext2D, cx: number, cy: number, horse: HorseInfo, animT: number) {

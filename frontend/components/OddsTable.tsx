@@ -1,5 +1,7 @@
 'use client'
 
+import { memo } from 'react'
+
 import { badgeBg, textOn } from '@/lib/contrast'
 import type { HorseInfo, Pools } from '@/types/game'
 
@@ -10,7 +12,7 @@ interface Props {
   pools: Pools
 }
 
-export default function OddsTable({ horses, winOdds, showOdds, pools }: Props) {
+function OddsTable({ horses, winOdds, showOdds, pools }: Props) {
   if (horses.length === 0) return null
 
   return (
@@ -107,3 +109,7 @@ function oddsColor(odds: number): string {
   if (odds < 30)  return 'text-[#2f7a3c]'
   return 'text-[#2f6aa8]'
 }
+
+// レース中は位置情報が毎秒5回届き、そのたびに画面全体が作り直されていた。
+// ここは位置に関係しないので、受け取る値が変わらない限り作り直さない。
+export default memo(OddsTable)
