@@ -31,6 +31,9 @@ const CYCLE  = (Math.PI * 2) / 14   // 脚がひと回りするのにかかる a
 // 貼り付け位置の基準。しっぽの先（cx-36）から鼻先（cx+49）、
 // 耳の先（cy-36）から蹄（cy+26）までが収まる大きさにしてある。
 const SP_W = 100, SP_H = 80, SP_OX = 44, SP_OY = 44
+// 作り置きも画面も、端末の実ピクセルで持つ。CSSピクセルのまま持つと、
+// 馬の位置が1CSSピクセル刻みになってカクつく（下の blitHorse のコメント）。
+const DPR_CAP = 3
 
 export default function GameCanvas({ phase, horses, positions, raceRanking, countdown }: Props) {
   const canvasRef  = useRef<HTMLCanvasElement>(null)
@@ -41,8 +44,11 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
   const dispProg   = useRef<Record<string, number>>({})
   const recv       = useRef<Record<string, { p: number; t: number; v: number }>>({})
 
-  // 馬の作り置き。出走馬が変わったときだけ作り直す
+  // 馬の作り置き。出走馬（と端末の密度）が変わったときだけ作り直す
   const sprites = useRef<{ key: string; map: Map<number, HTMLCanvasElement[]> }>({ key: '', map: new Map() })
+  // 実ピクセル密度と、CSSピクセルで見たキャンバスの大きさ
+  const dprRef = useRef(1)
+  const sizeRef = useRef({ w: 0, h: 0 })
   // カメラ（見ている位置）。先頭の進捗をそのまま使うと、補間のぶれが
   // そのまま画面全体の揺れになるので、ここでもう一段ならす
   const camRef = useRef<number | null>(null)
@@ -74,9 +80,21 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
     if (!canvas) return
     const ctx = canvas.getContext('2d')!
 
+    // キャンバスは端末の実ピクセルで持つ。CSSピクセルのまま持つと、
+    // 3倍密度の画面では1CSSピクセル＝実3ピクセルの刻みでしか馬を置けず、
+    // ゆっくり走る終盤は「5〜6フレーム止まって、3ピクセル飛ぶ」動きになる。
     function resize() {
-      canvas.width  = canvas.offsetWidth
-      canvas.height = canvas.offsetHeight
+      const dpr = Math.min(window.devicePixelRatio || 1, DPR_CAP)
+      const w = canvas.offsetWidth, h = canvas.offsetHeight
+      dprRef.current = dpr
+      sizeRef.current = { w, h }
+      canvas.width  = Math.round(w * dpr)
+      canvas.height = Math.round(h * dpr)
+      // 以降は今までどおりCSSピクセルで描ける
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      // 大きさを変えるとキャンバスの中身は消える。走っていない間は
+      // 「前と同じなら描き直さない」ので、ここで忘れさせないと白いままになる
+      lastSig.current = ''
     }
     resize()
     const ro = new ResizeObserver(resize)
@@ -89,20 +107,21 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
       lastTime = now
 
       const { phase, horses, positions, raceRanking } = stateRef.current
-      const W      = canvas.width
-      const H      = canvas.height
+      const dpr    = dprRef.current
+      const W      = sizeRef.current.w
+      const H      = sizeRef.current.h
       const trackW = W - PAD_LEFT - PAD_RIGHT
 
-      // 出走馬が変わったら作り置きを作り直す
-      const spKey = horses.map(h => `${h.number}:${h.color}`).join(',')
+      // 出走馬か画面の密度が変わったら作り置きを作り直す
+      const spKey = `${dpr}|` + horses.map(h => `${h.number}:${h.color}`).join(',')
       if (spKey !== sprites.current.key) {
-        sprites.current = { key: spKey, map: buildSprites(horses) }
+        sprites.current = { key: spKey, map: buildSprites(horses, dpr) }
       }
 
       // 走っていない間、画面の中身は動かない。毎フレーム塗り直す意味がないので、
       // 変わったときだけ描く（投票受付はレース本体より長く、ここが効く）
       if (phase !== 'racing') {
-        const sig = [phase, spKey, W, H, raceRanking.join('-')].join('|')
+        const sig = [phase, spKey, W, H, dpr, raceRanking.join('-')].join('|')
         if (sig === lastSig.current) {
           animRef.current = requestAnimationFrame(draw)
           return
@@ -298,7 +317,7 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
             ctx.globalAlpha = 1
           }
 
-          blitHorse(ctx, sprites.current.map, h, horseX, y, localAnimT.current[h.number])
+          blitHorse(ctx, sprites.current.map, h, horseX, y, localAnimT.current[h.number], dpr)
         })
 
         ctx.restore()
@@ -332,7 +351,7 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
           const rank = raceRanking.indexOf(h.number) + 1
           const y = 10 + i * LANE_H + LANE_H / 2
           const progress = rank === 1 ? 1.0 : Math.max(0.55, 1.0 - (rank - 1) * 0.05)
-          blitHorse(ctx, sprites.current.map, h, PAD_LEFT + progress * trackW - 46, y, 0)
+          blitHorse(ctx, sprites.current.map, h, PAD_LEFT + progress * trackW - 46, y, 0, dpr)
           if (rank >= 1 && rank <= 3) {
             const rc = ['#ffd277','#ded2bd','#c9833a']
             ctx.fillStyle = rc[rank - 1]
@@ -359,17 +378,21 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
   )
 }
 
-/** 出走馬ぶんの作り置きを作る。1頭につき、脚のひと回りを PHASES 枚に割ったもの。 */
-function buildSprites(horses: HorseInfo[]): Map<number, HTMLCanvasElement[]> {
+/** 出走馬ぶんの作り置きを作る。1頭につき、脚のひと回りを PHASES 枚に割ったもの。
+ *  画面と同じ密度で持つ（貼るときに拡大するとぼけるため）。 */
+function buildSprites(horses: HorseInfo[], dpr: number): Map<number, HTMLCanvasElement[]> {
   const map = new Map<number, HTMLCanvasElement[]>()
   for (const h of horses) {
     const frames: HTMLCanvasElement[] = []
     for (let i = 0; i < PHASES; i++) {
       const c = document.createElement('canvas')
-      c.width = SP_W
-      c.height = SP_H
+      c.width = Math.round(SP_W * dpr)
+      c.height = Math.round(SP_H * dpr)
       const cx = c.getContext('2d')
-      if (cx) drawHorse(cx, SP_OX, SP_OY, h, (i / PHASES) * CYCLE)
+      if (cx) {
+        cx.setTransform(dpr, 0, 0, dpr, 0, 0)
+        drawHorse(cx, SP_OX, SP_OY, h, (i / PHASES) * CYCLE)
+      }
       frames.push(c)
     }
     map.set(h.number, frames)
@@ -385,6 +408,7 @@ function blitHorse(
   cx: number,
   cy: number,
   animT: number,
+  dpr: number,
 ) {
   const frames = map.get(horse.number)
   if (!frames || frames.length === 0) {
@@ -393,7 +417,11 @@ function blitHorse(
   }
   // animT を1周ぶんに畳んでから、何枚目かを出す
   const i = Math.floor(((animT % CYCLE) / CYCLE) * PHASES + PHASES) % PHASES
-  ctx.drawImage(frames[i], Math.round(cx - SP_OX), Math.round(cy - SP_OY))
+  // 実ピクセルの格子に合わせる。整数CSSピクセルに丸めると、終盤の遅い馬は
+  // 5〜6フレームに1回しか動かず、はっきりカクつく。ここを実ピクセル刻みに
+  // するだけで、画面に出せるいちばん細かい刻みで動く
+  const q = (v: number) => Math.round(v * dpr) / dpr
+  ctx.drawImage(frames[i], q(cx - SP_OX), q(cy - SP_OY), SP_W, SP_H)
 }
 
 function drawHorse(ctx: CanvasRenderingContext2D, cx: number, cy: number, horse: HorseInfo, animT: number) {
