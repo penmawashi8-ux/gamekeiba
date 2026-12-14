@@ -8,6 +8,8 @@ interface Props {
   phase: Phase
   horses: HorseInfo[]
   positions: Record<string, HorsePosition>
+  /** positions がレース開始から何秒時点のものか。古いサーバーでは null */
+  posTime: number | null
   raceRanking: number[]
   countdown: number
 }
@@ -35,14 +37,33 @@ const SP_W = 100, SP_H = 80, SP_OX = 44, SP_OY = 44
 // 馬の位置が1CSSピクセル刻みになってカクつく（下の blitHorse のコメント）。
 const DPR_CAP = 3
 
-export default function GameCanvas({ phase, horses, positions, raceRanking, countdown }: Props) {
+// 届いた位置ひとつぶん。t はレース開始からの秒数（サーバーの時計）
+interface Sample { t: number; p: number; rank: number | null; finished: boolean }
+// どれだけ遅れた時刻を描くか。届く間隔のばらつき（実測で最長298ms、平均207ms）を
+// 吸収できるだけ取る。短くすると、便が1つ遅れただけで補間相手がいなくなって止まる
+const DELAY = 0.32
+// 1頭ぶんに覚えておく数。DELAY の倍以上あれば足りる
+const KEEP = 8
+export default function GameCanvas({ phase, horses, positions, posTime, raceRanking, countdown }: Props) {
   const canvasRef  = useRef<HTMLCanvasElement>(null)
   const animRef    = useRef<number>(0)
   const localAnimT = useRef<Record<string, number>>({})
-  // 画面に描いている進捗。サーバーからの位置更新は5Hzしかないので、
-  // 直近2回の受信から速さを出して先読みし、そこへ毎フレーム寄せて60fpsの滑らかさを保つ。
-  const dispProg   = useRef<Record<string, number>>({})
-  const recv       = useRef<Record<string, { p: number; t: number; v: number }>>({})
+  // ── 位置更新のため方 ──
+  //
+  // サーバーからの位置は5Hz（0.2秒に1回）しか来ない。以前は直近2回から速さを
+  // 出して「この先ここまで進むはず」と先読みしていたが、届く間隔は実測で
+  // 110〜298ms（平均207ms）とばらつくため、速さの読みが毎回外れ、行き過ぎては
+  // 戻るを繰り返していた。画面上の速さは平均6.4px/sに対してぶれ±9.4px/s、
+  // 瞬間では -21.9〜+43.4px/s と、前後に跳ねていた。
+  //
+  // 先読みはやめて、少し遅れた時刻を描くようにした。届いた位置を時刻つきで
+  // 覚えておき、「いま - DELAY」の前後2つを拾って間を割るだけにする。
+  // 2点とも確定値なので、間隔がばらついても速さは正しい。
+  // 代わりに DELAY だけ遅れて見えるが、これは着順の表示も同じだけ遅らせるので、
+  // 「まだ線に届いていないのに1着が出る」も同時に直る。
+  const buf = useRef<Record<string, Sample[]>>({})
+  // サーバーの時刻と手元の時計のずれ。いちばん速く届いた便を基準にする
+  const clock = useRef<{ off: number | null; last: number }>({ off: null, last: -1 })
 
   // 馬の作り置き。出走馬（と端末の密度）が変わったときだけ作り直す
   const sprites = useRef<{ key: string; map: Map<number, HTMLCanvasElement[]> }>({ key: '', map: new Map() })
@@ -61,19 +82,33 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
   })
 
   useEffect(() => {
-    const t = performance.now()
-    for (const [key, pos] of Object.entries(positions)) {
-      const prev = recv.current[key]
-      const p = pos.progress
-      let v = 0
-      if (prev && p >= prev.p && t > prev.t) {
-        // 受信間隔のぶれで速さが暴れないよう、前回の速さと混ぜる
-        const inst = (p - prev.p) / ((t - prev.t) / 1000)
-        v = prev.v > 0 ? prev.v * 0.5 + inst * 0.5 : inst
-      }
-      recv.current[key] = { p, t, v }
+    const now = performance.now() / 1000
+    // サーバーが時刻を入れてこない（デプロイが前後したときの古いサーバー）
+    // ときは、届いた時刻をその位置の時刻として扱う。届く間隔のぶれが
+    // そのまま速さのぶれになるが、先読みして行き過ぎては戻る、はなくなる
+    const prevT = clock.current.last
+    const t = posTime ?? now
+    // レースが変わると時刻が0に戻る。間が大きく空いたときは、裏タブから
+    // 戻って繋ぎ直した場合など。どちらも古い位置との間を割ってはいけない
+    if (t < prevT || (prevT >= 0 && t - prevT > 1)) {
+      buf.current = {}
+      clock.current = { off: null, last: -1 }
     }
-  }, [positions])
+    clock.current.last = t
+    // 手元の時計とのずれ。いちばん速く届いた便＝ずれがいちばん小さい便を基準にし、
+    // そこからゆっくりだけ戻す（端末の時計のずれに追いつくため）
+    const off = now - t
+    clock.current.off = clock.current.off === null ? off
+      : Math.min(clock.current.off + 0.0005, off)
+
+    for (const [key, pos] of Object.entries(positions)) {
+      const arr = buf.current[key] ?? (buf.current[key] = [])
+      // 同じ時刻の便が重なったら上書き（着順だけ後から来ることがある）
+      if (arr.length && arr[arr.length - 1].t >= t) arr.pop()
+      arr.push({ t, p: pos.progress, rank: pos.rank, finished: pos.finished })
+      if (arr.length > KEEP) arr.splice(0, arr.length - KEEP)
+    }
+  }, [positions, posTime])
 
   useEffect(() => {
     const canvas = canvasRef.current as HTMLCanvasElement
@@ -185,29 +220,24 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
           ctx.fillText(`${h.running_style}  ${h.stars}`, PAD_LEFT + 6, y + 9)
         })
       } else if (phase === 'racing') {
-        // 受信値から先読みした位置へ寄せた「表示用の進捗」を作る。
-        // 先読みは最大0.4秒まで（更新が途切れたとき走り続けないように）。
-        // SMOOTHING は 1秒あたりの寄せ具合。1フレームで飛ばない値にしてある。
-        const SMOOTHING = 10
-        const k = 1 - Math.exp(-SMOOTHING * dt)
+        // 「いま - DELAY」の位置を、届いた2点の間を割って出す。
+        // 着順も同じ時刻で読むので、線に届く前に「1着」が出ることはない。
+        const at = clock.current.off === null ? null : now / 1000 - clock.current.off - DELAY
         const shown: Record<string, number> = {}
+        const state: Record<string, { rank: number | null; finished: boolean }> = {}
         horses.forEach(h => {
           const key = String(h.number)
-          const raw = positions[key]?.progress ?? 0
-          const r = recv.current[key]
-          const ahead = r ? Math.min((now - r.t) / 1000, 0.4) * r.v : 0
-          const target = positions[key]?.finished ? raw : Math.min(1, raw + ahead)
-          const prev = dispProg.current[key]
-          // 初回とゴール後はそのまま。レースが切り替わったとき前のレースの
-          // 位置から滑って見えるのを防ぐため、大きく後退する場合も即座に合わせる。
-          // 先読みしすぎた分の小さな後退は、飛ばずに寄せる。
-          const next = prev === undefined || target < prev - 0.05 || positions[key]?.finished
-            ? target
-            : prev + (target - prev) * k
-          dispProg.current[key] = next
-          shown[key] = next
+          const arr = buf.current[key]
+          const live = positions[key]
+          if (!arr || arr.length === 0 || at === null) {
+            shown[key] = live?.progress ?? 0
+            state[key] = { rank: live?.rank ?? null, finished: !!live?.finished }
+            return
+          }
+          shown[key] = sampleAt(arr, at, state, key)
         })
         const progOf = (num: number) => shown[String(num)] ?? 0
+        const stateOf = (num: number) => state[String(num)] ?? { rank: null, finished: false }
 
         // Camera follows the pack — zooms in to 60% of track width
         //
@@ -262,10 +292,8 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
 
         // Find current leader horse number
         const leaderNum = horses.reduce((best, h) => {
-          const p = positions[String(h.number)]
-          const bp = positions[String(best)]
-          if (!p) return best
-          if (!bp) return h.number
+          const p = stateOf(h.number)
+          const bp = stateOf(best)
           if (p.finished && !bp.finished) return best
           if (!p.finished && bp.finished) return h.number
           if (p.rank && bp.rank) return p.rank < bp.rank ? h.number : best
@@ -279,8 +307,8 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
         ctx.clip()
 
         horses.forEach((h, i) => {
-          const pos = positions[String(h.number)]
-          if (!pos) return
+          if (!positions[String(h.number)]) return
+          const pos = stateOf(h.number)
           const y = 10 + i * LANE_H + LANE_H / 2
           const prog = progOf(h.number)
           const screenX = PAD_LEFT + (prog - camStart) * camScale * trackW
@@ -324,8 +352,8 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
 
         // Rank badges (outside clip)
         horses.forEach((h, i) => {
-          const pos = positions[String(h.number)]
-          if (!pos?.rank) return
+          const pos = stateOf(h.number)
+          if (!pos.rank) return
           const y = 10 + i * LANE_H + LANE_H / 2
           const rc = ['#ffd277','#ded2bd','#c9833a']
           ctx.fillStyle = rc[pos.rank - 1] ?? '#a08e74'
@@ -336,8 +364,8 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
 
         // Finished horses overlay
         const fin = horses
-          .filter(h => positions[String(h.number)]?.finished)
-          .sort((a, b) => (positions[String(a.number)]?.rank ?? 99) - (positions[String(b.number)]?.rank ?? 99))
+          .filter(h => stateOf(h.number).finished)
+          .sort((a, b) => (stateOf(a.number).rank ?? 99) - (stateOf(b.number).rank ?? 99))
         if (fin.length > 0) {
           ctx.fillStyle = 'rgba(0,0,0,0.55)'
           roundRect(ctx, PAD_LEFT + 4, 12, 116, fin.slice(0,3).length * 17 + 8, 6); ctx.fill()
@@ -376,6 +404,44 @@ export default function GameCanvas({ phase, horses, positions, raceRanking, coun
       style={{ height: Math.max(horses.length * LANE_H + 20, 180), display: 'block' }}
     />
   )
+}
+
+/** 覚えてある位置から、時刻 at のぶんを割り出す。
+ *
+ *  at を挟む2点が揃っていれば、その間を時間で割る（2点とも確定値なので、
+ *  便の届く間隔がばらついても速さは正しく出る）。
+ *  at がいちばん新しい便より先なら、便が遅れている。先読みはせず、
+ *  いちばん新しい位置で止めて待つ（進めてしまうと、便が届いたとき戻る）。
+ *  at がいちばん古い便より前なら、まだ貯まっていないので古い方を使う。
+ *
+ *  着順も同じ時刻で読む。画面の馬が線に届く前に「1着」が出ないようにするため。 */
+function sampleAt(
+  arr: Sample[],
+  at: number,
+  state: Record<string, { rank: number | null; finished: boolean }>,
+  key: string,
+): number {
+  const last = arr[arr.length - 1]
+  if (at >= last.t) {
+    state[key] = { rank: last.rank, finished: last.finished }
+    return last.p
+  }
+  if (at <= arr[0].t) {
+    state[key] = { rank: arr[0].rank, finished: arr[0].finished }
+    return arr[0].p
+  }
+  for (let i = arr.length - 1; i > 0; i--) {
+    const b = arr[i], a = arr[i - 1]
+    if (at >= a.t && at <= b.t) {
+      const span = b.t - a.t
+      const k = span > 0 ? (at - a.t) / span : 1
+      // 着順は手前の便のもの（線に届いた便の時刻になって初めて着順が出る）
+      state[key] = { rank: a.rank, finished: a.finished }
+      return a.p + (b.p - a.p) * k
+    }
+  }
+  state[key] = { rank: last.rank, finished: last.finished }
+  return last.p
 }
 
 /** 出走馬ぶんの作り置きを作る。1頭につき、脚のひと回りを PHASES 枚に割ったもの。

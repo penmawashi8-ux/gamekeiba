@@ -10,6 +10,7 @@ const DEFAULT_GAME: GameState = {
   countdown: 0,
   horses: [],
   positions: {},
+  posTime: null,
   raceRanking: [],
   winOdds: {},
   showOdds: {},
@@ -217,6 +218,7 @@ export function useGameSocket(playerName: string | null) {
               leaderboard: msg.leaderboard ?? g.leaderboard,
               onlineLeaderboard: msg.online_leaderboard ?? g.onlineLeaderboard,
               positions: {},
+              posTime: null,
               raceRanking: [],
             }))
             // レース番号が変わったときだけ馬券・払い戻し状態をリセット
@@ -232,6 +234,8 @@ export function useGameSocket(playerName: string | null) {
               ...g,
               phase: 'racing',
               positions: parsePositions(msg, g),
+              // いつ時点の位置かはサーバーが入れてくる。古いサーバーには無い
+              posTime: typeof msg.t === 'number' ? msg.t : null,
             }))
             break
 

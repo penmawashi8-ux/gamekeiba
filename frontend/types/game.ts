@@ -47,6 +47,9 @@ export interface GameState {
   countdown: number
   horses: HorseInfo[]
   positions: Record<string, HorsePosition>
+  // positions がレース開始から何秒時点のものか（サーバーが入れてくる）。
+  // 古いサーバーには無いので null になりうる
+  posTime: number | null
   raceRanking: number[]
   winOdds: Record<string, number>
   showOdds: Record<string, [number, number]>

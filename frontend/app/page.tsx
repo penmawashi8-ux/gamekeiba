@@ -389,7 +389,7 @@ export default function Home() {
       <main className="max-w-5xl mx-auto p-3 space-y-3">
         <div className="rounded-xl overflow-hidden border-2 border-[#4a3524] shadow-xl">
           <GameCanvas phase={game.phase} horses={game.horses} positions={game.positions}
-            raceRanking={game.raceRanking} countdown={game.countdown} />
+            posTime={game.posTime} raceRanking={game.raceRanking} countdown={game.countdown} />
         </div>
         {(isBetting || isRacing) && (
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-3">

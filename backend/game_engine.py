@@ -16,7 +16,7 @@ BETTING_SECONDS  = 60
 RESULTS_SECONDS  = 12
 RACE_DT          = 0.05
 # 物理は RACE_DT ごとに進めるが、送信は N ティックに1回にする。
-# 4 なら 5Hz（2 なら 10Hz）。クライアントは速さから先読みして描画する。
+# 4 なら 5Hz（2 なら 10Hz）。クライアントは届いた2点の間を補間して描画する。
 # 全接続へ毎秒何回も送るので、ここがそのまま Render の転送量になる。
 RACE_BROADCAST_EVERY = 4
 
@@ -257,6 +257,12 @@ class GameEngine:
         self.race_results = []
 
         tick = 0
+        # 1ティックぶん寝るのではなく、開始時刻からの「次のティックの時刻」まで寝る。
+        # sleep(RACE_DT) だと、物理を進める時間と全接続への送信にかかった時間が
+        # そのまま上乗せされ、1周が 50ms + α になる。αは接続数やネットワーク次第で
+        # 毎回変わるので、進捗だけが一定の間隔で届かなくなり、受け取った側は
+        # 速さを読み違えて馬が前後に跳ねる（実測で間隔 110〜298ms、平均207ms）。
+        started = time.monotonic()
         while len(self.race_results) < len(self.horses):
             finished_now = False
             for h in self.horses:
@@ -271,9 +277,12 @@ class GameEngine:
             # 物理は RACE_DT(=20Hz) のまま、送信だけ間引く。
             # クライアント側で補間するため見た目は変わらない。
             # 着順が確定したティックは、順位表示を遅らせないよう必ず送る。
+            # レース開始からの経過（＝物理の時刻）を一緒に送る。これがあると、
+            # 受け取る側は「いつの位置か」を到着時刻から推測しなくて済む。
             if tick % RACE_BROADCAST_EVERY == 0 or finished_now:
-                await self._broadcast(self._race_update_msg())
-            await asyncio.sleep(RACE_DT)
+                await self._broadcast(self._race_update_msg(tick * RACE_DT))
+            # 送信などで遅れたぶんは詰める（詰めきれないほど遅れたら次へ進む）
+            await asyncio.sleep(max(0.0, started + tick * RACE_DT - time.monotonic()))
 
     async def _results_phase(self):
         self.phase = "results"
@@ -372,18 +381,20 @@ class GameEngine:
             "countdown":   self.countdown,
         }
 
-    def _race_update_msg(self) -> dict:
+    def _race_update_msg(self, t: float = 0.0) -> dict:
         """レース中の位置更新。
 
         レース中は毎秒何回も飛ぶうえ全接続へのブロードキャストなので、
         ここのサイズがそのまま転送量になる。キー名を繰り返さない配列形式にし、
         小数も表示に必要な桁で丸める。
+          t    = レース開始からの経過秒（この位置がいつのものか）
           p[i] = [進捗(0〜1, 小数4桁), 着順(未確定は0)]  ※並びは horses と同じ
         anim_t はクライアントが自前で進めており使われていないため送らない。
         """
         return {
             "type":  "race_update",
             "phase": "racing",
+            "t": round(t, 3),
             "p": [
                 [round(min(1.0, h.x / TRACK_LENGTH), 4), h.finish_rank or 0]
                 for h in self.horses
