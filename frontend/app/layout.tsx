@@ -41,7 +41,23 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ja" className={`${body.variable} ${head.variable}`}>
-      <body className="min-h-screen">{children}</body>
+      <body className="min-h-screen">
+        {/*
+          ボドゲ広場の /games/keiba は、このアプリを iframe で埋め込んだうえで
+          親ページ側に「バーチャル競馬」の見出しを出している。枠の中でも同じ見出しを
+          出すと二重になるので、枠の中にいるときだけ目印を付けて隠す。
+          本文より先に実行させて、一瞬見えてから消えるのを防いでいる。
+          （別ドメインからの埋め込みでは window.top を読むと例外になるので、
+            その場合も「枠の中」として扱う）
+        */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{if(window.self!==window.top)document.documentElement.setAttribute('data-embed','1')}catch(e){document.documentElement.setAttribute('data-embed','1')}",
+          }}
+        />
+        {children}
+      </body>
     </html>
   )
 }

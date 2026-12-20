@@ -33,3 +33,11 @@ h1, h2, h3 {
 .shadow-xl, .shadow-2xl {
   box-shadow: 4px 4px 0 var(--ink) !important;
 }
+
+/* ボドゲ広場の /games/keiba は、このページを iframe で埋め込んだうえで
+   親ページ側に「バーチャル競馬」の見出しと説明文を出している。枠の中でも同じものを
+   出すと二重になるので、layout.tsx が付ける data-embed を見て隠す。
+   単独で開いたとき（ボドゲ広場の枠の外）は、これまでどおり表示される。 */
+html[data-embed='1'] [data-embed-hide] {
+  display: none;
+}

@@ -27,8 +27,8 @@ function LoginScreen({ onJoin }: { onJoin: (name: string) => void }) {
       <div className="bg-[#fffaf0] border-2 border-[#4a3524] rounded-2xl p-8 w-full max-w-sm shadow-xl">
         <div className="text-center mb-6">
           <Icon name="horse" size={56} className="mx-auto mb-3 text-[#4a3524]" />
-          <h1 className="text-[#4a3524] text-2xl font-bold tracking-tight">競馬ゲーム</h1>
-          <p className="text-[#6f563c] text-sm mt-1">リアルタイム馬券ゲーム</p>
+          <h1 className="text-[#4a3524] text-2xl font-bold tracking-tight" data-embed-hide>競馬ゲーム</h1>
+          <p className="text-[#6f563c] text-sm mt-1" data-embed-hide>リアルタイム馬券ゲーム</p>
         </div>
         <div className="space-y-3">
           <input
