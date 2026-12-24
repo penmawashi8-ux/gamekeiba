@@ -42,6 +42,25 @@ def _show_payout_odds(payouts: List["PayoutResult"]) -> Dict[str, float]:  # typ
     return {str(p.horse): p.odds for p in payouts if p.bet_type == "show"}
 
 
+def step_race(horses: List[Horse], race_results: List[int]) -> bool:
+    """レースを1ティック進める。このティックでゴールした馬がいれば着順を足して True を返す。
+
+    同じティックで何頭もゴールすることがある。並び順（馬番）で着順を決めると
+    内側の馬がわずかに得をするので、より前へ出ている馬を先着にする。
+    """
+    arrived = []
+    for h in horses:
+        if not h.finished:
+            h.update(RACE_DT)
+            if h.x >= TRACK_LENGTH:
+                arrived.append(h)
+    for h in sorted(arrived, key=lambda h: -h.x):
+        h.finished = True
+        h.finish_rank = len(race_results) + 1
+        race_results.append(h.number)
+    return bool(arrived)
+
+
 class GameEngine:
     def __init__(
         self,
@@ -264,15 +283,7 @@ class GameEngine:
         # 速さを読み違えて馬が前後に跳ねる（実測で間隔 110〜298ms、平均207ms）。
         started = time.monotonic()
         while len(self.race_results) < len(self.horses):
-            finished_now = False
-            for h in self.horses:
-                if not h.finished:
-                    h.update(RACE_DT)
-                    if h.x >= TRACK_LENGTH:
-                        h.finished = True
-                        h.finish_rank = len(self.race_results) + 1
-                        self.race_results.append(h.number)
-                        finished_now = True
+            finished_now = step_race(self.horses, self.race_results)
             tick += 1
             # 物理は RACE_DT(=20Hz) のまま、送信だけ間引く。
             # クライアント側で補間するため見た目は変わらない。

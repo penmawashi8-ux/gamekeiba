@@ -7,6 +7,15 @@ WIN_TAKEOUT  = 0.80
 SHOW_TAKEOUT = 0.80   # JRA複勝: 80%返還
 
 
+def payout_amount(amount: int, odds: float) -> int:
+    """払い戻し額（10円未満は切り捨て）。
+
+    オッズは小数第1位までなので、10倍した整数で計算する。小数のまま掛けると
+    100 * 2.3 が 229.999… になり、230円のはずが220円になっていた。
+    """
+    return amount * round(odds * 10) // 100 * 10
+
+
 @dataclass
 class Bet:
     user_id: str
@@ -119,10 +128,10 @@ class BettingManager:
             odds   = 0.0
             if bet.bet_type == "win" and bet.horse == first:
                 odds   = max(1.0, win_odds.get(first, 0.0))
-                payout = (int(bet.amount * odds) // 10) * 10
+                payout = payout_amount(bet.amount, odds)
             elif bet.bet_type == "show" and bet.horse in top3:
                 odds   = show_odds_cache[bet.horse]
-                payout = (int(bet.amount * odds) // 10) * 10
+                payout = payout_amount(bet.amount, odds)
             if payout > 0:
                 results.append(PayoutResult(
                     user_id=bet.user_id,
