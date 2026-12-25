@@ -4,16 +4,20 @@ import './globals.css'
 
 // サイト共通の書体。next/font は取得したファイルを自前で配信するので、
 // 表示のときに Google へ取りに行かず、文字の入れ替わり（ちらつき）も出ない。
+// 日本語フォントは文字の範囲ごとに百個以上に分かれていて、先読みすると開くたびに
+// 全部（2書体で359個）を取りに行き、画面が出るまで数秒かかる。使う文字のぶんだけにする。
 // 本文は角ゴシック、見出しは丸ゴシック。駄菓子屋の値札の字に寄せている。
 const body = Zen_Kaku_Gothic_New({
   weight: ['400', '500', '700'],
   subsets: ['latin'],
+  preload: false,
   variable: '--font-body',
   display: 'swap',
 })
 const head = Zen_Maru_Gothic({
   weight: ['700', '900'],
   subsets: ['latin'],
+  preload: false,
   variable: '--font-head',
   display: 'swap',
 })
