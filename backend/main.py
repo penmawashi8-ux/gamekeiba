@@ -8,7 +8,7 @@ import logging
 import os
 import time
 import uuid
-from typing import Dict
+from typing import Dict, List, Tuple
 
 from fastapi import FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -36,44 +36,57 @@ app.add_middleware(
 # ── Connection manager ────────────────────────────────────────────────
 
 class ConnManager:
+    """同じ人が2つの画面を開いたり、電波が切れて入り直した直後に古い接続が
+    残っていたりするので、1人につき複数の接続を持つ。
+
+    以前は1人1本で、古い接続が後から閉じたときに新しい接続まで名簿から消え、
+    画面は「接続中」のままレースが届かなくなっていた。
+    """
+    MAX_PER_USER = 4
+
     def __init__(self):
-        self._conns: Dict[str, WebSocket] = {}
+        self._conns: Dict[str, List[WebSocket]] = {}
 
-    async def send(self, user_id: str, msg: dict):
-        ws = self._conns.get(user_id)
-        if not ws:
-            return
-        try:
-            await ws.send_text(json.dumps(msg, ensure_ascii=False))
-        except Exception:
-            self._conns.pop(user_id, None)
-
-    async def broadcast(self, msg: dict):
-        data = json.dumps(msg, ensure_ascii=False)
-        dead = []
-        for uid, ws in list(self._conns.items()):
+    async def _send_all(self, targets: List[Tuple[str, WebSocket]], data: str):
+        for uid, ws in targets:
             try:
                 await ws.send_text(data)
             except Exception:
-                dead.append(uid)
-        for uid in dead:
-            self._conns.pop(uid, None)
+                self.remove(uid, ws)
+
+    async def send(self, user_id: str, msg: dict):
+        await self._send_all([(user_id, ws) for ws in self._conns.get(user_id, [])],
+                             json.dumps(msg, ensure_ascii=False))
+
+    async def broadcast(self, msg: dict):
+        await self._send_all([(uid, ws) for uid, l in self._conns.items() for ws in l],
+                             json.dumps(msg, ensure_ascii=False))
 
     async def close_all(self, msg: dict | None = None):
-        for uid, ws in list(self._conns.items()):
-            try:
-                if msg:
-                    await ws.send_text(json.dumps(msg, ensure_ascii=False))
-                await ws.close(code=1001)
-            except Exception:
-                pass
-            self._conns.pop(uid, None)
+        for uid, l in list(self._conns.items()):
+            for ws in list(l):
+                try:
+                    if msg:
+                        await ws.send_text(json.dumps(msg, ensure_ascii=False))
+                    await ws.close(code=1001)
+                except Exception:
+                    pass
+                self.remove(uid, ws)
 
     def add(self, user_id: str, ws: WebSocket):
-        self._conns[user_id] = ws
+        l = self._conns.setdefault(user_id, [])
+        l.append(ws)
+        # 開きすぎたときは古いものから配信を止める（無料枠の転送量を守る）
+        del l[:-self.MAX_PER_USER]
 
-    def remove(self, user_id: str):
-        self._conns.pop(user_id, None)
+    def remove(self, user_id: str, ws: WebSocket):
+        l = self._conns.get(user_id)
+        if not l:
+            return
+        if ws in l:
+            l.remove(ws)
+        if not l:
+            self._conns.pop(user_id, None)
 
     @property
     def user_ids(self) -> list:
@@ -335,7 +348,7 @@ async def ws_endpoint(websocket: WebSocket):
         logger.exception("WebSocket error (user_id=%s)", user_id)
     finally:
         if user_id:
-            manager.remove(user_id)
+            manager.remove(user_id, websocket)
             _on_user_disconnect()
             await _broadcast_online()
 
