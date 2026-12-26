@@ -41,3 +41,8 @@ h1, h2, h3 {
 html[data-embed='1'] [data-embed-hide] {
   display: none;
 }
+
+/* 重なる画面（結果・遊び方など）は、中身が画面より長いときに送れるようにする。
+   まん中寄せのままだと上と下が切れて、いちばん下のボタンに指が届かない（低い画面・横向き・人数が多いとき）。 */
+.fixed.inset-0.items-center.justify-center { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.fixed.inset-0.items-center.justify-center > :not(.absolute):not(.fixed) { margin-top: auto; margin-bottom: auto; }
