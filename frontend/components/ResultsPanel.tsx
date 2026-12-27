@@ -1,5 +1,6 @@
 'use client'
 
+import NextGames from './NextGames'
 import { badgeBg, textOn } from '@/lib/contrast'
 import type { HorseInfo, PayoutInfo } from '@/types/game'
 
@@ -132,6 +133,8 @@ export default function ResultsPanel({
           </div>
         </div>
       )}
+
+      <NextGames />
     </div>
   )
 }
