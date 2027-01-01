@@ -67,9 +67,18 @@ const BAD_MORE = [
 ];
 
 /** 使えない言葉がたまたま入っている、ふつうの言葉。見る前に取りのぞく。 */
-const FINE = ['なるほど', 'まんげつ', 'まんげきょう', 'ちんげんさい', 'うんちく'];
+const FINE = ['なるほど', 'まんげつ', 'まんげきょう', 'ちんげんさい', 'うんちく',
+  '死ねない', 'いきちがい', '行きちがい', 'がいじん'];
+
+/** 人を傷つける言葉。 */
+const BAD_ABUSE = [
+  '死ね', '氏ね', 'しねしね', 'しねよ', 'しねや', 'しねかす', 'しねくそ', '殺すぞ', '殺すば',
+  '殺してやる', 'ころすぞ', 'ころしてやる', 'ぶっころ', 'ぶころ', 'ぶっ殺', 'ぶ殺', 'くたばれ',
+  '自殺しろ', '死んでくれ', 'きちがい', 'がいじ', 'nigger', 'nigga',
+];
 
 const BAD_WHOLE = [
+  'しね', 'aね', 'ころす', '殺す', 'きえろ', '消えろ', 'kys',
   'ちん', 'まん', 'おちん', 'まんまん', 'しこ', 'えろ', 'えろす', 'びっち', 'れいぷ',
   'えっち', 'えっちい', 'ちつ', 'だいべん', 'しゃせい', 'げり', 'ふぐり',
   'おなに',
@@ -114,7 +123,7 @@ export function isBadName(raw: string): boolean {
   if (!raw) return false;
   const forms = squash(raw).map(f => FINE.reduce((t, w) => t.split(w).join(' '), f));
   for (const f of forms) {
-    for (const bad of [...BAD, ...BAD_MORE]) {
+    for (const bad of [...BAD, ...BAD_MORE, ...BAD_ABUSE]) {
       const b = bad.replace(/\s/g, '');
       if (b && f.includes(b)) return true;
     }
