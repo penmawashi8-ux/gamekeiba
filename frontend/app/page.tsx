@@ -13,6 +13,7 @@ import BettingPanel from '@/components/BettingPanel'
 import OddsTable from '@/components/OddsTable'
 import Leaderboard from '@/components/Leaderboard'
 import ResultsPanel from '@/components/ResultsPanel'
+import { tellResult } from '@/lib/tellResult'
 import RulesSheet from '@/components/RulesSheet'
 import { nameError } from '@/lib/ngName'
 
@@ -302,6 +303,13 @@ export default function Home() {
     const t = setTimeout(() => setToast(null), 3000)
     return () => clearTimeout(t)
   }, [user.lastPayout])
+
+  // 予想したレースだけ「あなたの記録」に数えてもらう。勝ち負けは付けない
+  const counted = game.phase === 'results' && user.myBets.length > 0
+  useEffect(() => {
+    if (counted) tellResult(`R${game.raceNumber}:${game.raceRanking.join('-')}`, '', '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [counted])
 
   if (isNight && !connected) return <NightScreen />
   if (paused && !connected) return <PausedScreen />
