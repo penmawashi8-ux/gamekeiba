@@ -59,7 +59,18 @@ const BAD = [
  * 「えっち」は弾きたいが「えっちゃん」（恵子・悦子の愛称）は通したい、
  * といったものをここに置く。
  */
+/** 言い換えて通り抜けていたもの。 */
+const BAD_MORE = [
+  'あなる', 'えろい', 'えろがき', 'やりちん', 'やりまん', 'ちんかす', 'まんかす', 'ぱいぱん', 'ぱいぱい',
+  'ぽこちん', 'んちんち', 'おちちん', 'ちんまん', 'まんちん', 'きつまん', 'くそびっち', 'くそびち', 'ちゅこちゅこ',
+  '金玉', 'ちん毛', 'まん毛', 'ちん子', 'ちんp', 'まoこ', 'ちoこ',
+];
+
+/** 使えない言葉がたまたま入っている、ふつうの言葉。見る前に取りのぞく。 */
+const FINE = ['なるほど', 'まんげつ', 'まんげきょう', 'ちんげんさい', 'うんちく'];
+
 const BAD_WHOLE = [
+  'ちん', 'まん', 'おちん', 'まんまん', 'しこ', 'えろ', 'えろす', 'びっち', 'れいぷ',
   'えっち', 'えっちい', 'ちつ', 'だいべん', 'しゃせい', 'げり', 'ふぐり',
   'おなに',
 ];
@@ -101,9 +112,9 @@ function words(raw: string): string[] {
 /** 使えない名前なら true。 */
 export function isBadName(raw: string): boolean {
   if (!raw) return false;
-  const forms = squash(raw);
+  const forms = squash(raw).map(f => FINE.reduce((t, w) => t.split(w).join(' '), f));
   for (const f of forms) {
-    for (const bad of BAD) {
+    for (const bad of [...BAD, ...BAD_MORE]) {
       const b = bad.replace(/\s/g, '');
       if (b && f.includes(b)) return true;
     }
