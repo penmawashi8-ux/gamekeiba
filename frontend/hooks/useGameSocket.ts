@@ -197,6 +197,8 @@ export function useGameSocket(playerName: string | null) {
             // メンテナンス中なら直後に maintenance が届く。再起動後のサーバーには
             // 予定が無いので、ここで一旦消しておかないと前の表示が残る
             setGame(g => ({ ...g, online: msg.online, maintenance: { at: null, active: false } }))
+            // つなぎ直したとき、受付中に買った馬券を画面に戻す（サーバーには残っている）
+            ws.send(JSON.stringify({ type: 'get_bets' }))
             break
 
           case 'maintenance':
