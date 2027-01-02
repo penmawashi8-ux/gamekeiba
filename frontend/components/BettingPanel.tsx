@@ -13,15 +13,18 @@ interface Props {
   user: UserState
   onBet: (betType: 'win' | 'show', horse: number, amount: number) => void
   disabled: boolean
+  /** 初めての人に、買い方の順番を出す */
+  guide: boolean
 }
 
 const PRESETS = [100, 500, 1000, 5000, 10000]
 
-function BettingPanel({ horses, winOdds, showOdds, user, onBet, disabled }: Props) {
+function BettingPanel({ horses, winOdds, showOdds, user, onBet, disabled, guide }: Props) {
   const [selectedHorse, setSelectedHorse] = useState<number | null>(null)
   const [betType, setBetType] = useState<'win' | 'show'>('win')
   const [amount, setAmount] = useState(500)
   const [flash, setFlash] = useState<string | null>(null)
+  const [amountTouched, setAmountTouched] = useState(false)
 
   const handleBet = () => {
     if (!selectedHorse) { setFlash('馬を選択してください'); return }
@@ -43,6 +46,29 @@ function BettingPanel({ horses, winOdds, showOdds, user, onBet, disabled }: Prop
           残高 ¥{user.balance.toLocaleString()}
         </span>
       </div>
+
+      {guide && (
+        <ol data-guide className="grid grid-cols-3 gap-1 text-center text-xs font-bold leading-tight">
+          {['馬を選ぶ', '金額を選ぶ', '買う'].map((t, i) => {
+            const now = user.myBets.length > 0 ? 3 : !selectedHorse ? 0 : amountTouched ? 2 : 1
+            return (
+              <li key={t} className={`rounded-lg border-2 px-1 py-1.5 ${i === now
+                ? 'border-[#4a3524] bg-[#ffd277] text-[#4a3524]'
+                : i < now ? 'border-[#2f7a3c] bg-[#dcf0d6] text-[#246330]' : 'border-[#e2c893] text-[#6f563c]'}`}>
+                <span className="block">{i < now ? <Icon name="check" size={12} className="mx-auto" /> : i + 1}</span>{t}
+              </li>
+            )
+          })}
+        </ol>
+      )}
+      {guide && (
+        <p className="text-[#4a3524] text-sm font-bold text-center leading-snug text-balance">
+          {user.myBets.length > 0 ? '買えました！ レースが始まるのを待ちましょう'
+            : !selectedHorse ? '下の8頭から、勝ちそうな馬を1頭押してください'
+            : !amountTouched ? `${selectedHorse}番を選びました。金額は、このままでも買えます`
+            : '「馬券を買う」を押してください'}
+        </p>
+      )}
 
       {/* bet type */}
       <div className="flex gap-2">
@@ -111,7 +137,7 @@ function BettingPanel({ horses, winOdds, showOdds, user, onBet, disabled }: Prop
           {PRESETS.map(p => (
             <button
               key={p}
-              onClick={() => setAmount(p)}
+              onClick={() => { setAmount(p); setAmountTouched(true) }}
               className={`px-2 py-1 rounded text-xs font-bold transition
                 ${amount === p ? 'bg-[#ffd277] text-[#4a3524]' : 'bg-[#fdeec9] text-[#5c4733] hover:bg-[#f3dfb0]'}`}
             >
@@ -119,7 +145,7 @@ function BettingPanel({ horses, winOdds, showOdds, user, onBet, disabled }: Prop
             </button>
           ))}
           <button
-            onClick={() => setAmount(user.balance)}
+            onClick={() => { setAmount(user.balance); setAmountTouched(true) }}
             className="px-2 py-1 rounded text-xs font-bold bg-[#a82622] text-white hover:bg-[#c22f2a]"
           >
             ALL IN
@@ -131,7 +157,7 @@ function BettingPanel({ horses, winOdds, showOdds, user, onBet, disabled }: Prop
             min={100}
             step={100}
             value={amount}
-            onChange={e => setAmount(Math.max(0, parseInt(e.target.value) || 0))}
+            onChange={e => { setAmount(Math.max(0, parseInt(e.target.value) || 0)); setAmountTouched(true) }}
             className="flex-1 bg-[#fffaf0] text-[#4a3524] rounded px-3 py-1.5 text-sm font-mono border border-[#d6b87f] focus:border-[#d8a01a] outline-none"
           />
           <span className="text-[#7d6446] text-sm">円</span>
@@ -165,7 +191,7 @@ function BettingPanel({ horses, winOdds, showOdds, user, onBet, disabled }: Prop
             : 'bg-[#ffd277] text-[#4a3524] hover:bg-[#ffdf9c] active:scale-95'
           }`}
       >
-        {disabled ? '受付終了' : '馬券を買う'}
+        {disabled ? 'レース中は買えません' : '馬券を買う'}
       </button>
 
       {flash && (

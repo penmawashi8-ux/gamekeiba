@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   adoptFromUrl, answerParent, forgetPlayerName,
   getPlayerName, getSessionId, savePlayerName, tellParent,
@@ -16,6 +16,7 @@ import ResultsPanel from '@/components/ResultsPanel'
 import { tellResult } from '@/lib/tellResult'
 import RulesSheet from '@/components/RulesSheet'
 import { nameError } from '@/lib/ngName'
+import NextStep from '@/components/NextStep'
 
 function LoginScreen({ onJoin }: { onJoin: (name: string) => void }) {
   const [name, setName] = useState('')
@@ -78,6 +79,8 @@ function LoginScreen({ onJoin }: { onJoin: (name: string) => void }) {
     </div>
   )
 }
+
+const BOUGHT_KEY = 'keiba:bought'
 
 function PhaseBar({ phase, countdown, raceNumber }: { phase: string; countdown: number; raceNumber: number }) {
   const mm = String(Math.floor(countdown / 60)).padStart(2, '0')
@@ -311,6 +314,20 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [counted])
 
+  // 馬券を一度も買ったことがない人にだけ、買い方の順番を出す（買ったレースのあいだは「買えました」を見せる）
+  const [firstTime, setFirstTime] = useState(false)
+  useEffect(() => {
+    try { setFirstTime(!localStorage.getItem(BOUGHT_KEY)) } catch { /* 読めないときは出さない */ }
+  }, [])
+  const hasBet = user.myBets.length > 0
+  const boughtRef = useRef(false)
+  useEffect(() => {
+    if (hasBet) {
+      boughtRef.current = true
+      try { localStorage.setItem(BOUGHT_KEY, '1') } catch { /* 次も出るだけ */ }
+    } else if (boughtRef.current) setFirstTime(false)
+  }, [hasBet])
+
   if (isNight && !connected) return <NightScreen />
   if (paused && !connected) return <PausedScreen />
   if (!playerName) return <LoginScreen onJoin={handleJoin} />
@@ -395,6 +412,7 @@ export default function Home() {
         </div>
       )}
       <main className="max-w-5xl mx-auto p-3 space-y-3">
+        {connected && <NextStep game={game} hasBet={hasBet} firstTime={firstTime} />}
         <div className="rounded-xl overflow-hidden border-2 border-[#4a3524] shadow-xl">
           <GameCanvas phase={game.phase} horses={game.horses} positions={game.positions}
             posTime={game.posTime} raceRanking={game.raceRanking} countdown={game.countdown} />
@@ -404,9 +422,9 @@ export default function Home() {
             <div className="lg:col-span-3">
               <OddsTable horses={game.horses} winOdds={game.winOdds} showOdds={game.showOdds} pools={game.pools} />
             </div>
-            <div className="lg:col-span-2">
+            <div id="bet-panel" className="lg:col-span-2 scroll-mt-16">
               <BettingPanel horses={game.horses} winOdds={game.winOdds} showOdds={game.showOdds}
-                user={user} onBet={placeBet} disabled={!isBetting} />
+                user={user} onBet={placeBet} disabled={!isBetting} guide={firstTime && isBetting} />
             </div>
           </div>
         )}
